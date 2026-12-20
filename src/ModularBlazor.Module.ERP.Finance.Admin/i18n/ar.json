@@ -93,5 +93,22 @@
   "Reversal": "قيد عكسي",
   "Newer": "الأحدث",
   "Older": "الأقدم",
-  "Posted as {0}.": "تم الترحيل برقم {0}."
+  "Posted as {0}.": "تم الترحيل برقم {0}.",
+  "Posting from other modules": "الترحيل من الوحدات الأخرى",
+  "Posting rules": "قواعد الترحيل",
+  "A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side.": "ترسل الوحدة المبالغ حسب دورها. تحدد القاعدة الحساب الذي يُقيَّد فيه دور نوع المستند وجانبه، والمبلغ السالب يأخذ الجانب الآخر.",
+  "Document type": "نوع المستند",
+  "Role": "الدور",
+  "Side": "الجانب",
+  "Debit": "مدين",
+  "Credit": "دائن",
+  "Account": "الحساب",
+  "No rules yet: every request is rejected until its rules exist.": "لا توجد قواعد بعد: يُرفض كل طلب حتى توجد قواعده.",
+  "Edit": "تعديل",
+  "Requests from other modules": "طلبات الوحدات الأخرى",
+  "Nothing has been sent yet.": "لم يُرسل شيء بعد.",
+  "Document": "المستند",
+  "Posted": "مُرحّل",
+  "Rejected": "مرفوض",
+  "Try again": "إعادة المحاولة"
 }

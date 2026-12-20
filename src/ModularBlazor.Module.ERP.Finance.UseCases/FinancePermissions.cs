@@ -13,6 +13,9 @@ public static class FinancePermissions
     public const string JournalWrite = "erp-finance.journal.write";
     public const string JournalPost = "erp-finance.journal.post";
 
+    public const string PostingRead = "erp-finance.posting.read";
+    public const string PostingWrite = "erp-finance.posting.write";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(AccountsRead, "View the chart of accounts"),
@@ -22,6 +25,8 @@ public static class FinancePermissions
         new(PeriodsClose, "Close and reopen periods") { BlockedWhileActing = true },
         new(JournalRead, "View journal entries"),
         new(JournalWrite, "Write and remove draft journal entries"),
-        new(JournalPost, "Post and reverse journal entries") { BlockedWhileActing = true }
+        new(JournalPost, "Post and reverse journal entries") { BlockedWhileActing = true },
+        new(PostingRead, "View posting rules and requests from other modules"),
+        new(PostingWrite, "Change posting rules") { BlockedWhileActing = true }
     ];
 }

@@ -1,0 +1,207 @@
+@page "/erp-finance/posting"
+@inherits FinancePageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Where a company books what other modules send (the posting rules), and what became of their requests. *@
+
+<PageHeader Title="@L["Posting from other modules"]" />
+
+<div class="mud-container fn-page">
+  <header class="fn-header">
+    <label class="fn-field">@L["Company"]
+      <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded && _companies.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+  }
+
+  @if (_loaded && _company.Length > 0)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Posting rules"]</h2>
+      <p class="mud-typography mud-typography-body2 fn-muted">@L["A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side."]</p>
+
+      <form class="fn-numbering" @onsubmit="SaveRuleAsync" @onsubmit:preventDefault>
+        <label class="fn-field">@L["Document type"]<input id="fn-type" class="mud-input-slot" dir="ltr" required maxlength="50" placeholder="goods-received" @bind="_type" /></label>
+        <label class="fn-field">@L["Role"]<input id="fn-role" class="mud-input-slot" dir="ltr" required maxlength="50" placeholder="stock" @bind="_role" /></label>
+        <label class="fn-field">@L["Side"]
+          <select id="fn-side" class="mud-input-slot" @bind="_side">
+            <option value="@EntrySide.Debit">@L["Debit"]</option>
+            <option value="@EntrySide.Credit">@L["Credit"]</option>
+          </select>
+        </label>
+        <label class="fn-field fn-grow">@L["Account"]
+          <select id="fn-account" class="mud-input-slot" required @bind="_account">
+            <option value=""></option>
+            @foreach (var a in _accounts.Where(a => !a.IsGroup && a.IsActive))
+            {
+              <option value="@a.Code">@($"{a.Code} - {Name(a.NameEn, a.NameAr)}")</option>
+            }
+          </select>
+        </label>
+        <button type="submit" id="fn-save-rule" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+      </form>
+
+      @if (_rules.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body1">@L["No rules yet: every request is rejected until its rules exist."]</p>
+      }
+      else
+      {
+        <table class="fn-table">
+          <thead><tr><th>@L["Document type"]</th><th>@L["Role"]</th><th>@L["Side"]</th><th>@L["Account"]</th><th></th></tr></thead>
+          <tbody>
+            @foreach (var r in _rules)
+            {
+              <tr data-rule="@r.Id">
+                <td><bdi dir="ltr">@r.DocumentType</bdi></td>
+                <td><bdi dir="ltr">@r.Role</bdi></td>
+                <td>@L[r.Side.ToString()]</td>
+                <td>@AccountLabel(r.Account)</td>
+                <td class="fn-cell-actions">
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-edit-rule" @onclick="() => Edit(r)">@L["Edit"]</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small fn-remove-rule" @onclick="() => RemoveRuleAsync(r)" disabled="@Busy">@(_confirm == r.Id ? L["Press again to remove"] : L["Remove"])</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Requests from other modules"]</h2>
+      @if (_requests.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body1">@L["Nothing has been sent yet."]</p>
+      }
+      else
+      {
+        <table class="fn-table">
+          <thead><tr><th>@L["Date"]</th><th>@L["Document"]</th><th>@L["Status"]</th><th></th></tr></thead>
+          <tbody>
+            @foreach (var r in _requests)
+            {
+              <tr data-request="@r.Id">
+                <td><bdi dir="ltr">@r.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td><bdi dir="ltr">@($"{r.SourceModule} / {r.DocumentType} {r.DocumentId}")</bdi></td>
+                <td>
+                  @if (r.Status == RequestStatus.Posted)
+                  {
+                    <span class="fn-status fn-status-open">@L["Posted"]</span> <bdi dir="ltr">@r.EntryNumber</bdi>
+                  }
+                  else
+                  {
+                    <span class="fn-status fn-status-closed">@L["Rejected"]</span> <bdi dir="ltr">@r.Reason</bdi>
+                  }
+                </td>
+                <td class="fn-cell-actions">
+                  @if (r.Status == RequestStatus.Rejected)
+                  {
+                    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small fn-retry" @onclick="() => RetryAsync(r)" disabled="@Busy">@L["Try again"]</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private List<AccountDto> _accounts = [];
+  private List<RuleDto> _rules = [];
+  private List<RequestDto> _requests = [];
+  private bool _loaded;
+
+  private string _type = "";
+  private string _role = "";
+  private EntrySide _side = EntrySide.Debit;
+  private string _account = "";
+  private int _confirm;
+
+  private string AccountLabel(string code) =>
+    _accounts.FirstOrDefault(a => a.Code == code) is { } a ? $"{code} - {Name(a.NameEn, a.NameAr)}" : code;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      // MasterData's own list, read as JSON: this module does not reference that module's client.
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi)
+        .GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+    });
+    _company = _companies.FirstOrDefault()?.Code ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length > 0)
+      await RunAsync(async () =>
+      {
+        _accounts = [.. await Api.ListAccountsAsync(_company)];
+        _rules = [.. await Api.ListPostingRulesAsync(_company)];
+        _requests = [.. await Api.ListPostingRequestsAsync(_company)];
+      });
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_rules, _requests, _accounts, _type, _role, _account, _confirm) = ([], [], [], "", "", "", 0);
+    await LoadAsync();
+  }
+
+  private void Edit(RuleDto rule) =>
+    (_type, _role, _side, _account, _confirm) = (rule.DocumentType, rule.Role, rule.Side, rule.Account, 0);
+
+  private Task SaveRuleAsync() => RunAsync(async () =>
+  {
+    await Api.SetPostingRuleAsync(_company, new RuleInput { DocumentType = _type, Role = _role, Side = _side, Account = _account });
+    await MudTail.ToastAsync(L["Saved."], "success");
+    // The document type stays: its other roles usually come next.
+    (_role, _account, _confirm) = ("", "", 0);
+  }, then: LoadAsync);
+
+  private async Task RemoveRuleAsync(RuleDto rule)
+  {
+    if (_confirm != rule.Id) { _confirm = rule.Id; return; }
+    await RunAsync(async () =>
+    {
+      await Api.DeletePostingRuleAsync(_company, rule.Id);
+      await MudTail.ToastAsync(L["Removed."], "success");
+      _confirm = 0;
+    }, then: LoadAsync);
+  }
+
+  private Task RetryAsync(RequestDto request) => RunAsync(async () =>
+  {
+    var result = await Api.RetryPostingRequestAsync(_company, request.Id);
+    if (result.Status == RequestStatus.Posted) await MudTail.ToastAsync(L["Posted as {0}.", result.EntryNumber ?? ""], "success");
+    else await MudTail.ToastAsync(result.Reason ?? "", "error");
+  }, then: LoadAsync);
+}

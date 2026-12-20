@@ -25,7 +25,8 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
 The module's id, route prefix and database schema are `erp-finance`; its permissions are `erp-finance.accounts.read` and
 `erp-finance.accounts.write`, `erp-finance.periods.read`, `erp-finance.periods.write` and `erp-finance.periods.close`
 (never held while acting as another user), and `erp-finance.journal.read`, `erp-finance.journal.write` and
-`erp-finance.journal.post` (never held while acting).
+`erp-finance.journal.post` (never held while acting), and `erp-finance.posting.read` and `erp-finance.posting.write`
+(never held while acting).
 
 ## The chart of accounts
 
@@ -97,6 +98,44 @@ needs those columns first.
 
 Amounts are `decimal(19,4)`. NSwag writes them as `double`, so the client project changes them back to `decimal` after
 generating.
+
+## Posting from other modules
+
+A module with something to book publishes `<module>.posting-requested.v1`. It sends **amounts by role**, never accounts
+or debits and credits:
+
+```json
+{ "document": { "sourceModule": "erp-inventory", "documentType": "goods-received", "documentId": "GR-1", "version": 1 },
+  "companyCode": "HQ", "date": "2027-03-15", "currency": "EGP",
+  "lines": [ { "role": "stock", "amount": 250, "costCentre": "CC-1" }, { "role": "goods-received", "amount": 250 } ],
+  "description": "Goods received GR-1" }
+```
+
+The company's **posting rules** say which account each role of a document type is booked to, and on which side; a
+negative amount takes the other side. Finance writes and posts the entry and answers with
+`erp-finance.entry-posted.v1` (document, company, entry number, date), or with `erp-finance.posting-rejected.v1`
+(document, company, code, reason). A refusal is an answer, never an exception.
+
+| Code | Why |
+| --- | --- |
+| `unknown-company`, `company-inactive` | Finance has no copy of the company, or it is inactive |
+| `currency-not-supported` | Not the company's base currency (foreign currency is not there yet) |
+| `missing-rule` | No rule for a role of this document type |
+| `unbalanced`, `invalid-account`, `invalid-request` | The entry cannot be posted as sent |
+| `no-period`, `period-closed`, `period-soft-closed` | The date's period takes no entry |
+| `already-posted` | A newer version of a booked document: send the difference as its own document |
+
+Finance keeps one record per (source module, document type, document id), so a request delivered again, even long
+after the platform's inbox forgot it, gets the same entry number and books nothing. An older version is ignored. A
+rejected request can be tried again on the screen (`/erp-finance/posting`) once its cause is put right. A request that
+cannot even be read (no document, or a source module that is not the sender) ends as a dead letter.
+
+| Route (under `/api/erp-finance`) | Permission |
+| --- | --- |
+| `GET /posting-rules/{company}` | `erp-finance.posting.read` |
+| `PUT /posting-rules/{company}` `{ documentType, role, side, account }`, `DELETE /posting-rules/{company}/{id}` | `erp-finance.posting.write` |
+| `GET /posting-requests/{company}?status` (newest 100) | `erp-finance.posting.read` |
+| `POST /posting-requests/{company}/{id}/retry` | `erp-finance.journal.post` |
 
 ## MasterData
 
@@ -172,7 +211,7 @@ under `/api/erp-finance`.
 
 The client parts are two assemblies, uploaded on the client's Client Modules page (`/client-modules`), the API client
 first: `ModularBlazor.Module.ERP.Finance.Client.dll` (hidden; other client modules may depend on it) and
-`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart, journal and period screens). The playground builds all three for you: `playground/out/erp-finance.zip`
+`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart, journal, period and posting screens). The playground builds all three for you: `playground/out/erp-finance.zip`
 and `playground/out/client/`.
 
 ## Developing

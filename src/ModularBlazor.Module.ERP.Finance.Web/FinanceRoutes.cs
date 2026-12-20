@@ -12,5 +12,7 @@ public sealed class FinanceRoutes : ICarterModule
         // The "Accounts" tag keeps one typed client (FinanceClient) for the module.
         FiscalYearEndpoints.Map(app.MapGroup("/fiscal-years").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
         JournalEndpoints.Map(app.MapGroup("/journal").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
+        PostingEndpoints.MapRules(app.MapGroup("/posting-rules").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
+        PostingEndpoints.MapRequests(app.MapGroup("/posting-requests").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
     }
 }

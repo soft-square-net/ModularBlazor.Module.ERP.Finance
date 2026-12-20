@@ -2,6 +2,7 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 
@@ -83,7 +84,8 @@ public sealed class UpdateAccountHandler(IRepository<Account> accounts, IReadRep
 /// <summary>Removes an account that holds none and has no entries; one with entries is made inactive instead.</summary>
 public sealed record DeleteAccountCommand(string Company, string Code, int Version) : ICommand<Result>;
 
-public sealed class DeleteAccountHandler(IRepository<Account> accounts, IReadRepository<JournalEntry> entries, IIntegrationEvents events)
+public sealed class DeleteAccountHandler(
+    IRepository<Account> accounts, IReadRepository<JournalEntry> entries, IReadRepository<PostingRule> rules, IIntegrationEvents events)
     : ICommandHandler<DeleteAccountCommand, Result>
 {
     public async ValueTask<Result> Handle(DeleteAccountCommand command, CancellationToken ct)
@@ -95,6 +97,8 @@ public sealed class DeleteAccountHandler(IRepository<Account> accounts, IReadRep
         if (chart.Any(a => a.ParentCode == account.Code)) return Result.Conflict($"{account.Code} holds accounts; remove or move them first.");
         if (await entries.AnyAsync(new EntriesOnAccountSpec(account.CompanyCode, account.Code), ct))
             return Result.Conflict($"{account.Code} has journal entries; make it inactive instead.");
+        if (await rules.AnyAsync(new RulesOnAccountSpec(account.CompanyCode, account.Code), ct))
+            return Result.Conflict($"A posting rule books to {account.Code}; change the rule first.");
 
         AccountEvents.Publish(events, account, removed: true);
         await accounts.DeleteAsync(account, ct);

@@ -4,7 +4,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 
-public sealed record LineDto(string Account, string Description, decimal Debit, decimal Credit);
+public sealed record LineDto(string Account, string Description, decimal Debit, decimal Credit, string? CostCentre);
 
 public sealed record EntrySummaryDto(
     int Id, string? Number, DateOnly Date, string Description, EntryStatus Status, decimal Total, string Currency,
@@ -16,7 +16,7 @@ public sealed record EntryDto(
 {
     public static EntryDto From(JournalEntry e) => new(
         e.Id, e.Number, e.Date, e.Description, e.Status, e.Currency, e.ReversesNumber, e.ReversedByNumber, e.Version,
-        [.. e.Lines.OrderBy(l => l.LineNumber).Select(l => new LineDto(l.AccountCode, l.Description, l.Debit, l.Credit))]);
+        [.. e.Lines.OrderBy(l => l.LineNumber).Select(l => new LineDto(l.AccountCode, l.Description, l.Debit, l.Credit, l.CostCentre))]);
 }
 
 public sealed record JournalPageDto(IReadOnlyList<EntrySummaryDto> Items, int Total);
@@ -114,8 +114,7 @@ public sealed class PostEntryHandler(IRepository<JournalEntry> entries, Poster p
             if (entry.Version != command.Version) return Result<EntryDto>.Conflict(Stale.Message("The entry"));
             if (entry.Status != EntryStatus.Draft) return Result<EntryDto>.Conflict($"{entry.Number} is already posted.");
 
-            var posted = await poster.PostAsync(entry, token);
-            if (!posted.IsSuccess) return posted.As<EntryDto>();
+            if (await poster.PostAsync(entry, token) is { } refusal) return refusal.ToResult<EntryDto>();
             await entries.UpdateAsync(entry, token);
             return EntryDto.From(entry);
         }, ct);
@@ -137,8 +136,7 @@ public sealed class ReverseEntryHandler(
             if (entry.Version != command.Version) return Result<EntryDto>.Conflict(Stale.Message("The entry"));
 
             var reversal = entry.Reversal(command.Date, command.Description, access.UserId);
-            var posted = await poster.PostAsync(reversal, token);
-            if (!posted.IsSuccess) return posted.As<EntryDto>();
+            if (await poster.PostAsync(reversal, token) is { } refusal) return refusal.ToResult<EntryDto>();
             entry.MarkReversed(reversal);
             await entries.AddAsync(reversal, token); // one SaveChanges: the reversal and the mark on the original
             return EntryDto.From(reversal);

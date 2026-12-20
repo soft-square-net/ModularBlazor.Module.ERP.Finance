@@ -12,3 +12,4 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: MenuLink("erp-finance", "Chart of accounts", "erp-finance", Parent = "finance", Order = 1)]
 [assembly: MenuLink("erp-finance-journal", "Journal", "erp-finance/journal", Parent = "finance", Order = 2)]
 [assembly: MenuLink("erp-finance-periods", "Fiscal periods", "erp-finance/periods", Parent = "finance", Order = 3)]
+[assembly: MenuLink("erp-finance-posting", "Posting from other modules", "erp-finance/posting", Parent = "finance", Order = 4)]

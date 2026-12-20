@@ -8,14 +8,14 @@ public enum EntryStatus
 }
 
 /// <summary>A line as it is typed: one account, and a debit or a credit.</summary>
-public sealed record LineInput(string? Account, string? Description, decimal? Debit, decimal? Credit);
+public sealed record LineInput(string? Account, string? Description, decimal? Debit, decimal? Credit, string? CostCentre = null);
 
 public sealed class JournalLine
 {
     private JournalLine() { } // EF Core
 
-    internal JournalLine(int number, string account, string description, decimal debit, decimal credit) =>
-        (LineNumber, AccountCode, Description, Debit, Credit) = (number, account, description, debit, credit);
+    internal JournalLine(int number, string account, string description, decimal debit, decimal credit, string? costCentre) =>
+        (LineNumber, AccountCode, Description, Debit, Credit, CostCentre) = (number, account, description, debit, credit, costCentre);
 
     public int Id { get; private set; }
     public int LineNumber { get; private set; }
@@ -23,6 +23,9 @@ public sealed class JournalLine
     public string Description { get; private set; } = "";
     public decimal Debit { get; private set; }
     public decimal Credit { get; private set; }
+
+    /// <summary>The cost centre's code, as the sending module gave it.</summary>
+    public string? CostCentre { get; private set; }
 }
 
 /// <summary>
@@ -34,6 +37,7 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
     public const int MaxLines = 500;
     public const int DescriptionMaxLength = 500;
     public const int NumberMaxLength = 40;
+    public const int CostCentreMaxLength = 50;
     public const int UserMaxLength = 200;
 
     /// <summary>The largest amount a decimal(19,4) column holds.</summary>
@@ -103,7 +107,7 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
         if (date < Date) throw new DomainException($"A reversal is not dated before its entry ({Date:yyyy-MM-dd}).");
 
         var reversal = Create(CompanyCode, Currency, date, string.IsNullOrWhiteSpace(description) ? Description : description,
-            [.. _lines.OrderBy(l => l.LineNumber).Select(l => new LineInput(l.AccountCode, l.Description, l.Credit, l.Debit))], user);
+            [.. _lines.OrderBy(l => l.LineNumber).Select(l => new LineInput(l.AccountCode, l.Description, l.Credit, l.Debit, l.CostCentre))], user);
         reversal.ReversesNumber = Number;
         return reversal;
     }
@@ -149,7 +153,10 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
         if (debit > MaxAmount || credit > MaxAmount) throw Wrong("the amount is too large.");
         if (decimal.Round(debit, 4) != debit || decimal.Round(credit, 4) != credit) throw Wrong("an amount has at most 4 decimals.");
 
-        return new JournalLine(number, account, description, debit, credit);
+        var costCentre = string.IsNullOrWhiteSpace(line.CostCentre) ? null : line.CostCentre.Trim();
+        if (costCentre?.Length > CostCentreMaxLength) throw Wrong($"a cost centre's code is at most {CostCentreMaxLength} characters.");
+
+        return new JournalLine(number, account, description, debit, credit, costCentre);
     }
 }
 

@@ -16,6 +16,7 @@ public sealed class AccountHandlers
     private readonly IRepository<CompanyCopy> _copies = Substitute.For<IRepository<CompanyCopy>>();
     private readonly ICompanyLookup _masterData = Substitute.For<ICompanyLookup>();
     private readonly IReadRepository<JournalEntry> _entries = Substitute.For<IReadRepository<JournalEntry>>();
+    private readonly IReadRepository<Core.PostingAggregate.PostingRule> _rules = Substitute.For<IReadRepository<Core.PostingAggregate.PostingRule>>();
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
 
     public AccountHandlers()
@@ -79,7 +80,7 @@ public sealed class AccountHandlers
             Account.Create("HQ", "11", "Cash", null, AccountType.Asset, false, "1")
         ]);
 
-        var result = await new DeleteAccountHandler(_accounts, _entries, _events).Handle(new DeleteAccountCommand("HQ", "1", 0), Ct);
+        var result = await new DeleteAccountHandler(_accounts, _entries, _rules, _events).Handle(new DeleteAccountCommand("HQ", "1", 0), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
     }
@@ -91,7 +92,7 @@ public sealed class AccountHandlers
             .Returns([Account.Create("HQ", "1101", "Cash", null, AccountType.Asset, false)]);
         _entries.AnyAsync(Arg.Any<EntriesOnAccountSpec>(), Arg.Any<CancellationToken>()).Returns(true);
 
-        var result = await new DeleteAccountHandler(_accounts, _entries, _events).Handle(new DeleteAccountCommand("HQ", "1101", 0), Ct);
+        var result = await new DeleteAccountHandler(_accounts, _entries, _rules, _events).Handle(new DeleteAccountCommand("HQ", "1101", 0), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
         await _accounts.DidNotReceive().DeleteAsync(Arg.Any<Account>(), Arg.Any<CancellationToken>());

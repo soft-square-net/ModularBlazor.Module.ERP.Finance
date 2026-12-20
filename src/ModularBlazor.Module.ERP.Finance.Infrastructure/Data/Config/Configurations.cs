@@ -5,6 +5,7 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Config;
 
@@ -98,7 +99,40 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
             line.Property(l => l.Description).HasMaxLength(JournalEntry.DescriptionMaxLength);
             line.Property(l => l.Debit).HasPrecision(19, 4);
             line.Property(l => l.Credit).HasPrecision(19, 4);
+            line.Property(l => l.CostCentre).HasMaxLength(JournalEntry.CostCentreMaxLength);
             line.HasIndex(l => l.AccountCode);
         });
+    }
+}
+
+public sealed class PostingRuleConfiguration : IEntityTypeConfiguration<PostingRule>
+{
+    public void Configure(EntityTypeBuilder<PostingRule> rule)
+    {
+        rule.ToTable("posting_rules");
+        rule.Property(r => r.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        rule.Property(r => r.DocumentType).HasMaxLength(PostingRule.KeyMaxLength);
+        rule.Property(r => r.Role).HasMaxLength(PostingRule.KeyMaxLength);
+        rule.Property(r => r.AccountCode).HasMaxLength(Rules.AccountCodeMaxLength);
+        rule.HasIndex(r => new { r.TenantId, r.CompanyCode, r.DocumentType, r.Role }).IsUnique();
+    }
+}
+
+public sealed class PostingRecordConfiguration : IEntityTypeConfiguration<PostingRecord>
+{
+    public void Configure(EntityTypeBuilder<PostingRecord> record)
+    {
+        record.ToTable("posting_requests");
+        record.Property(r => r.SourceModule).HasMaxLength(PostingRecord.SourceMaxLength);
+        record.Property(r => r.DocumentType).HasMaxLength(PostingRule.KeyMaxLength);
+        record.Property(r => r.DocumentId).HasMaxLength(PostingRecord.DocumentIdMaxLength);
+        record.Property(r => r.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        record.Property(r => r.EntryNumber).HasMaxLength(JournalEntry.NumberMaxLength);
+        record.Property(r => r.RejectionCode).HasMaxLength(PostingRecord.CodeMaxLength);
+        record.Property(r => r.Reason).HasMaxLength(PostingRecord.ReasonMaxLength);
+        record.Property(r => r.Version).IsConcurrencyToken();
+        // One row per document, whatever the platform's inbox remembers.
+        record.HasIndex(r => new { r.TenantId, r.SourceModule, r.DocumentType, r.DocumentId }).IsUnique();
+        record.HasIndex(r => new { r.TenantId, r.CompanyCode, r.Status });
     }
 }

@@ -93,5 +93,22 @@
   "Reversal": "Reversal",
   "Newer": "Newer",
   "Older": "Older",
-  "Posted as {0}.": "Posted as {0}."
+  "Posted as {0}.": "Posted as {0}.",
+  "Posting from other modules": "Posting from other modules",
+  "Posting rules": "Posting rules",
+  "A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side.": "A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side.",
+  "Document type": "Document type",
+  "Role": "Role",
+  "Side": "Side",
+  "Debit": "Debit",
+  "Credit": "Credit",
+  "Account": "Account",
+  "No rules yet: every request is rejected until its rules exist.": "No rules yet: every request is rejected until its rules exist.",
+  "Edit": "Edit",
+  "Requests from other modules": "Requests from other modules",
+  "Nothing has been sent yet.": "Nothing has been sent yet.",
+  "Document": "Document",
+  "Posted": "Posted",
+  "Rejected": "Rejected",
+  "Try again": "Try again"
 }

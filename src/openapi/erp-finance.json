@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Finance",
-    "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers and journal entries.",
+    "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
     "version": "0.1.0"
   },
   "servers": [
@@ -794,6 +794,190 @@
           }
         }
       }
+    },
+    "/api/erp-finance/posting-rules/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListPostingRules",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_SetPostingRule",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/posting-rules/{company}/{id}": {
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_DeletePostingRule",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/erp-finance/posting-requests/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListPostingRequests",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RequestStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequestDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/posting-requests/{company}/{id}/retry": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_RetryPostingRequest",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1011,6 +1195,13 @@
           }
         }
       },
+      "EntrySide": {
+        "enum": [
+          "Debit",
+          "Credit"
+        ],
+        "type": "string"
+      },
       "EntryStatus": {
         "enum": [
           "Draft",
@@ -1199,7 +1390,8 @@
           "account",
           "description",
           "debit",
-          "credit"
+          "credit",
+          "costCentre"
         ],
         "type": "object",
         "properties": {
@@ -1216,6 +1408,12 @@
           "credit": {
             "type": "number",
             "format": "double"
+          },
+          "costCentre": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1253,6 +1451,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "costCentre": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1440,6 +1644,77 @@
           }
         }
       },
+      "RequestDto": {
+        "required": [
+          "id",
+          "sourceModule",
+          "documentType",
+          "documentId",
+          "documentVersion",
+          "date",
+          "status",
+          "entryNumber",
+          "rejectionCode",
+          "reason",
+          "receivedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sourceModule": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "string"
+          },
+          "documentVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "entryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectionCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RequestStatus": {
+        "enum": [
+          "Posted",
+          "Rejected"
+        ],
+        "type": "string"
+      },
       "ReverseRequest": {
         "required": [
           "version",
@@ -1461,6 +1736,57 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RuleDto": {
+        "required": [
+          "id",
+          "documentType",
+          "role",
+          "side",
+          "account"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/EntrySide"
+          },
+          "account": {
+            "type": "string"
+          }
+        }
+      },
+      "RuleInput": {
+        "required": [
+          "documentType",
+          "role",
+          "side",
+          "account"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/EntrySide"
+          },
+          "account": {
+            "type": "string"
           }
         }
       },

@@ -41,6 +41,7 @@
 .fn-table { inline-size: 100%; border-collapse: collapse; }
 .fn-table th, .fn-table td { padding: 6px 8px; text-align: start; border-block-end: 1px solid var(--mud-palette-table-lines, var(--mud-palette-lines-default)); }
 .fn-cell-actions { text-align: end; white-space: nowrap; }
+.fn-table td > bdi:only-child { white-space: nowrap; }
 .fn-status { margin-inline-end: 8px; }
 .fn-status-open { color: var(--mud-palette-success); }
 .fn-status-softclosed { color: var(--mud-palette-warning); }
