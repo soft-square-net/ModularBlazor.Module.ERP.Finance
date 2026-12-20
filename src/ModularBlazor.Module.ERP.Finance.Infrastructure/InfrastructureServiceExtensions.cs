@@ -21,6 +21,8 @@ public static class InfrastructureServiceExtensions
         services.AddTenantDbContext<FinanceDbContext>();
         services.AddIntegrationEvents<FinanceDbContext>(o => o.Source = "erp-finance");
         services.AddScoped<IDocumentNumbers, DocumentNumbers>();
+        services.AddScoped<ITransactions, Transactions>();
+        services.AddScoped<IPostingPeriods, PostingPeriods>();
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
         return services;

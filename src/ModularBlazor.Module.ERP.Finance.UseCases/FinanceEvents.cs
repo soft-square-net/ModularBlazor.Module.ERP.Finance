@@ -10,6 +10,9 @@ public static class FinanceEvents
     /// <summary>A period was made or its status changed.</summary>
     public const string PeriodChanged = "erp-finance.period-changed.v1";
 
+    /// <summary>A journal entry was posted, a reversal too.</summary>
+    public const string JournalPosted = "erp-finance.journal-posted.v1";
+
     /// <summary>MasterData's companies, to keep this module's copy.</summary>
     public const string CompanyChanged = "erp-masterdata.company-changed.v1";
 
@@ -23,3 +26,8 @@ public sealed record AccountChanged(
     bool IsActive, bool Removed, int Version);
 
 public sealed record PeriodChanged(string CompanyCode, string Year, int Number, DateOnly StartDate, DateOnly EndDate, string Status);
+
+public sealed record JournalPostedLine(string Account, decimal Debit, decimal Credit);
+
+public sealed record JournalPosted(
+    string CompanyCode, string Number, DateOnly Date, string Currency, string? ReversesNumber, IReadOnlyList<JournalPostedLine> Lines);

@@ -47,3 +47,7 @@
 .fn-status-closed { color: var(--mud-palette-error); }
 .fn-reopen { max-inline-size: 36rem; margin-block-end: 12px; }
 .fn-numbering { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+
+/* Journal */
+.fn-entry-head { display: flex; flex-wrap: wrap; gap: 16px; margin-block-end: 12px; }
+.fn-grow { flex: 1 1 18rem; }

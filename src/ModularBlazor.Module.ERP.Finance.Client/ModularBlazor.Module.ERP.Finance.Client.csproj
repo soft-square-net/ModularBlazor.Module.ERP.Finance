@@ -36,6 +36,12 @@
           Inputs="$(ModuleOpenApiDocument);$(MSBuildProjectDirectory)/nswag.json" Outputs="$(GeneratedClient)">
     <Exec Command="$(NSwagExe_Net100) run nswag.json /variables:Document=&quot;$(ModuleOpenApiDocument)&quot;,Output=&quot;$(GeneratedClient)&quot;"
           WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" />
+    <!-- Money must be decimal. The document calls a C# decimal "number/double" and the NSwag command has no setting
+         for it; every such number in this module's API is an amount. -->
+    <PropertyGroup>
+      <_DecimalAmounts>$([System.IO.File]::ReadAllText('$(GeneratedClient)').Replace('public double', 'public decimal'))</_DecimalAmounts>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(GeneratedClient)" Lines="$([MSBuild]::Escape($(_DecimalAmounts)))" Overwrite="true" />
     <ItemGroup Condition="'$(GeneratedClientExisted)' != 'True'">
       <Compile Include="$(GeneratedClient)" />
     </ItemGroup>

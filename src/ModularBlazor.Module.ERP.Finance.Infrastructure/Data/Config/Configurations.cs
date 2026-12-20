@@ -4,6 +4,7 @@ using ModularBlazor.Module.ERP.Finance.Core;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Config;
 
@@ -66,5 +67,38 @@ public sealed class NumberCounterConfiguration : IEntityTypeConfiguration<Number
         counter.Property(c => c.DocumentType).HasMaxLength(NumberCounter.DocumentTypeMaxLength);
         counter.Property(c => c.Prefix).HasMaxLength(NumberCounter.PrefixMaxLength);
         counter.HasIndex(c => new { c.FiscalYearId, c.DocumentType }).IsUnique();
+    }
+}
+
+public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<JournalEntry>
+{
+    public void Configure(EntityTypeBuilder<JournalEntry> entry)
+    {
+        entry.ToTable("journal_entries");
+        entry.Property(e => e.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        entry.Property(e => e.Currency).HasMaxLength(3);
+        entry.Property(e => e.Description).HasMaxLength(JournalEntry.DescriptionMaxLength);
+        entry.Property(e => e.Number).HasMaxLength(JournalEntry.NumberMaxLength);
+        entry.Property(e => e.ReversesNumber).HasMaxLength(JournalEntry.NumberMaxLength);
+        entry.Property(e => e.ReversedByNumber).HasMaxLength(JournalEntry.NumberMaxLength);
+        entry.Property(e => e.CreatedBy).HasMaxLength(JournalEntry.UserMaxLength);
+        entry.Property(e => e.PostedBy).HasMaxLength(JournalEntry.UserMaxLength);
+        entry.Property(e => e.Version).IsConcurrencyToken();
+        entry.HasIndex(e => new { e.TenantId, e.CompanyCode, e.Date });
+        // Drafts have no number, and engines treat several nulls in a unique index differently, so it is not unique:
+        // the locked counter is what keeps numbers apart.
+        entry.HasIndex(e => new { e.TenantId, e.CompanyCode, e.Number });
+
+        entry.OwnsMany(e => e.Lines, line =>
+        {
+            line.ToTable("journal_lines");
+            line.WithOwner().HasForeignKey("JournalEntryId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.AccountCode).HasMaxLength(Rules.AccountCodeMaxLength);
+            line.Property(l => l.Description).HasMaxLength(JournalEntry.DescriptionMaxLength);
+            line.Property(l => l.Debit).HasPrecision(19, 4);
+            line.Property(l => l.Credit).HasPrecision(19, 4);
+            line.HasIndex(l => l.AccountCode);
+        });
     }
 }

@@ -15,3 +15,16 @@ public static class ResultExtensions
         _ => Result<TTo>.Error(new ErrorList([.. failure.Errors]))
     };
 }
+
+public static class PlainResultExtensions
+{
+    /// <summary>A failed result without a value as one with: same status, same messages.</summary>
+    public static Result<TTo> As<TTo>(this Result failure) => failure.Status switch
+    {
+        ResultStatus.Forbidden => Result<TTo>.Forbidden([.. failure.Errors]),
+        ResultStatus.NotFound => Result<TTo>.NotFound([.. failure.Errors]),
+        ResultStatus.Conflict => Result<TTo>.Conflict([.. failure.Errors]),
+        ResultStatus.Invalid => Result<TTo>.Invalid([.. failure.ValidationErrors]),
+        _ => throw new InvalidOperationException($"Posting does not fail as {failure.Status}.")
+    };
+}

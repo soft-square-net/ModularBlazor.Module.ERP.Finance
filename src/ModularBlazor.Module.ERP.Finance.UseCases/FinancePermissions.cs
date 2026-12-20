@@ -9,12 +9,19 @@ public static class FinancePermissions
     public const string PeriodsWrite = "erp-finance.periods.write";
     public const string PeriodsClose = "erp-finance.periods.close";
 
+    public const string JournalRead = "erp-finance.journal.read";
+    public const string JournalWrite = "erp-finance.journal.write";
+    public const string JournalPost = "erp-finance.journal.post";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(AccountsRead, "View the chart of accounts"),
         new(AccountsWrite, "Change the chart of accounts"),
         new(PeriodsRead, "View fiscal years and periods"),
         new(PeriodsWrite, "Add and remove fiscal years and change document numbering"),
-        new(PeriodsClose, "Close and reopen periods") { BlockedWhileActing = true }
+        new(PeriodsClose, "Close and reopen periods") { BlockedWhileActing = true },
+        new(JournalRead, "View journal entries"),
+        new(JournalWrite, "Write and remove draft journal entries"),
+        new(JournalPost, "Post and reverse journal entries") { BlockedWhileActing = true }
     ];
 }

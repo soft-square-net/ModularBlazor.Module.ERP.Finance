@@ -1,6 +1,7 @@
 using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 using NSubstitute.ExceptionExtensions;
@@ -14,6 +15,7 @@ public sealed class AccountHandlers
     private readonly IRepository<Account> _accounts = Substitute.For<IRepository<Account>>();
     private readonly IRepository<CompanyCopy> _copies = Substitute.For<IRepository<CompanyCopy>>();
     private readonly ICompanyLookup _masterData = Substitute.For<ICompanyLookup>();
+    private readonly IReadRepository<JournalEntry> _entries = Substitute.For<IReadRepository<JournalEntry>>();
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
 
     public AccountHandlers()
@@ -77,9 +79,22 @@ public sealed class AccountHandlers
             Account.Create("HQ", "11", "Cash", null, AccountType.Asset, false, "1")
         ]);
 
-        var result = await new DeleteAccountHandler(_accounts, _events).Handle(new DeleteAccountCommand("HQ", "1", 0), Ct);
+        var result = await new DeleteAccountHandler(_accounts, _entries, _events).Handle(new DeleteAccountCommand("HQ", "1", 0), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task AnAccountWithEntriesIsNotRemoved()
+    {
+        _accounts.ListAsync(Arg.Any<ChartSpec>(), Arg.Any<CancellationToken>())
+            .Returns([Account.Create("HQ", "1101", "Cash", null, AccountType.Asset, false)]);
+        _entries.AnyAsync(Arg.Any<EntriesOnAccountSpec>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await new DeleteAccountHandler(_accounts, _entries, _events).Handle(new DeleteAccountCommand("HQ", "1101", 0), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        await _accounts.DidNotReceive().DeleteAsync(Arg.Any<Account>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

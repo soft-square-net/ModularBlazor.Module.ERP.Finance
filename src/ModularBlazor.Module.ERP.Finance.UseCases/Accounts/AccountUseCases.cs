@@ -1,6 +1,7 @@
 using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 
@@ -54,7 +55,7 @@ public sealed record UpdateAccountCommand(
     string Company, string Code, int Version, string? NameEn, string? NameAr, string? ParentCode, bool IsGroup, bool IsActive)
     : ICommand<Result<AccountDto>>;
 
-public sealed class UpdateAccountHandler(IRepository<Account> accounts, IIntegrationEvents events)
+public sealed class UpdateAccountHandler(IRepository<Account> accounts, IReadRepository<JournalEntry> entries, IIntegrationEvents events)
     : ICommandHandler<UpdateAccountCommand, Result<AccountDto>>
 {
     public async ValueTask<Result<AccountDto>> Handle(UpdateAccountCommand command, CancellationToken ct)
@@ -63,6 +64,9 @@ public sealed class UpdateAccountHandler(IRepository<Account> accounts, IIntegra
         if (!chart.TryGetValue(command.Code.ToUpperInvariant(), out var account))
             return Result<AccountDto>.NotFound($"There is no account {command.Code}.");
         if (account.Version != command.Version) return Result<AccountDto>.Conflict(Stale.Message($"The account {account.Code}"));
+
+        if (command.IsGroup && !account.IsGroup && await entries.AnyAsync(new EntriesOnAccountSpec(account.CompanyCode, account.Code), ct))
+            return Result<AccountDto>.Conflict($"{account.Code} has journal entries, so it stays a posting account.");
 
         // Nothing is saved unless every check passes: the change is only on the tracked object.
         account.Update(command.NameEn, command.NameAr, command.IsGroup, command.IsActive, command.ParentCode);
@@ -76,10 +80,10 @@ public sealed class UpdateAccountHandler(IRepository<Account> accounts, IIntegra
     }
 }
 
-/// <summary>Removes an account that holds none. Once entries exist, an account with entries will only be made inactive.</summary>
+/// <summary>Removes an account that holds none and has no entries; one with entries is made inactive instead.</summary>
 public sealed record DeleteAccountCommand(string Company, string Code, int Version) : ICommand<Result>;
 
-public sealed class DeleteAccountHandler(IRepository<Account> accounts, IIntegrationEvents events)
+public sealed class DeleteAccountHandler(IRepository<Account> accounts, IReadRepository<JournalEntry> entries, IIntegrationEvents events)
     : ICommandHandler<DeleteAccountCommand, Result>
 {
     public async ValueTask<Result> Handle(DeleteAccountCommand command, CancellationToken ct)
@@ -89,6 +93,8 @@ public sealed class DeleteAccountHandler(IRepository<Account> accounts, IIntegra
         if (account is null) return Result.NotFound($"There is no account {command.Code}.");
         if (account.Version != command.Version) return Result.Conflict(Stale.Message($"The account {account.Code}"));
         if (chart.Any(a => a.ParentCode == account.Code)) return Result.Conflict($"{account.Code} holds accounts; remove or move them first.");
+        if (await entries.AnyAsync(new EntriesOnAccountSpec(account.CompanyCode, account.Code), ct))
+            return Result.Conflict($"{account.Code} has journal entries; make it inactive instead.");
 
         AccountEvents.Publish(events, account, removed: true);
         await accounts.DeleteAsync(account, ct);

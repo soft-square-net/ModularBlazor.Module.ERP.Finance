@@ -1,3 +1,5 @@
+using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
+
 namespace ModularBlazor.Module.ERP.Finance.UseCases;
 
 public sealed record CompanyInfo(string Code, string NameEn, string NameAr, string BaseCurrency, bool IsActive, int Version);
@@ -24,4 +26,22 @@ public interface IDocumentNumbers
     /// stays locked until that commits, and a rollback gives the number back.
     /// </summary>
     Task<string> NextAsync(string companyCode, string documentType, DateOnly date, CancellationToken ct);
+}
+
+/// <summary>A database transaction around several reads and writes.</summary>
+public interface ITransactions
+{
+    /// <summary>Commits when the result is a success; anything else, and any exception, rolls everything back.</summary>
+    Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct) where T : Ardalis.Result.IResult;
+}
+
+public sealed record PostingPeriod(string Year, int Number, PeriodStatus Status);
+
+public interface IPostingPeriods
+{
+    /// <summary>
+    /// The period holding a date, or null. Inside a transaction: the year stays locked until it ends, so a change of
+    /// the period's status waits for the entry being posted.
+    /// </summary>
+    Task<PostingPeriod?> LockAsync(string companyCode, DateOnly date, CancellationToken ct);
 }

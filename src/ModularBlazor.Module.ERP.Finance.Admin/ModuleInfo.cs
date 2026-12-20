@@ -10,4 +10,5 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 // Its group in the main menu. The title is English; i18n/ar.json translates it.
 [assembly: MenuGroup("finance", "Finance", Icon = "notebook-pen", Order = 51)]
 [assembly: MenuLink("erp-finance", "Chart of accounts", "erp-finance", Parent = "finance", Order = 1)]
-[assembly: MenuLink("erp-finance-periods", "Fiscal periods", "erp-finance/periods", Parent = "finance", Order = 2)]
+[assembly: MenuLink("erp-finance-journal", "Journal", "erp-finance/journal", Parent = "finance", Order = 2)]
+[assembly: MenuLink("erp-finance-periods", "Fiscal periods", "erp-finance/periods", Parent = "finance", Order = 3)]

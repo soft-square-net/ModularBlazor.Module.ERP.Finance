@@ -1,0 +1,344 @@
+@page "/erp-finance/journal"
+@inherits FinancePageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* A company's journal: the entries, and one of them in MudTail's Journal Entry Grid. The grid's checks help the person
+   typing; the server checks everything again. *@
+
+<PageHeader Title="@L["Journal"]" />
+
+<div class="mud-container fn-page">
+  <header class="fn-header">
+    <label class="fn-field">@L["Company"]
+      <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    @if (_company.Length > 0)
+    {
+      <div class="fn-actions">
+        <button type="button" id="fn-new-entry" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="OpenNew" disabled="@Busy">@L["New entry"]</button>
+      </div>
+    }
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded && _companies.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+  }
+
+  @if (_open)
+  {
+    <section class="mud-paper mud-elevation-2 fn-card">
+      <h2 class="mud-typography mud-typography-h6">
+        @if (_entry is null)
+        {
+          @L["New entry"]
+        }
+        else if (_entry.Number is null)
+        {
+          @L["Draft entry"]
+        }
+        else
+        {
+          <bdi dir="ltr">@_entry.Number</bdi>
+        }
+      </h2>
+      @if (_entry?.ReversesNumber is { } reverses)
+      {
+        <p class="mud-typography mud-typography-body2 fn-muted">@L["Reverses {0}", reverses]</p>
+      }
+      @if (_entry?.ReversedByNumber is { } reversedBy)
+      {
+        <p class="mud-typography mud-typography-body2 fn-warning">@L["Reversed by {0}", reversedBy]</p>
+      }
+
+      @if (_reversing)
+      {
+        <form class="fn-form fn-reopen" @onsubmit="ReverseAsync" @onsubmit:preventDefault>
+          <p class="mud-typography mud-typography-body2">@L["Check the reversing lines, choose its date and confirm. It is posted at once."]</p>
+          <label class="fn-field">@L["Date of the reversal"]<input id="fn-reverse-date" class="mud-input-slot" type="date" required @bind="_reverseDate" /></label>
+          <div class="fn-row-actions">
+            <button type="submit" id="fn-confirm-reverse" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" disabled="@Busy">@L["Confirm the reversal"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="CancelReversal">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+      else
+      {
+        <div class="fn-entry-head">
+          <label class="fn-field">@L["Date"]<input id="fn-date" class="mud-input-slot" type="date" @bind="_date" disabled="@Posted" /></label>
+          <label class="fn-field fn-grow">@L["Description"]<input id="fn-description" class="mud-input-slot" dir="auto" maxlength="500" @bind="_description" disabled="@Posted" /></label>
+        </div>
+      }
+
+      <MudTailJournalGrid @key="_key" @ref="_grid" Accounts="_choices" Rows="_rows" Decimals="_decimals"
+                          ReadOnly="Posted" Posting="true" OnSave="SaveAsync" OnPost="PostAsync" />
+
+      <div class="fn-row-actions">
+        @if (_entry is { Number: null })
+        {
+          <button type="button" id="fn-delete-draft" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@(_confirmDelete ? L["Press again to remove"] : L["Remove the draft"])</button>
+        }
+        @if (Posted && !_reversing && _entry!.ReversedByNumber is null)
+        {
+          <button type="button" id="fn-reverse" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="StartReversal">@L["Reverse"]</button>
+        }
+        <button type="button" id="fn-close" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Close">@L["Close the entry"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_loaded && _company.Length > 0)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      @if (_items.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body1">@L["No entries yet."]</p>
+      }
+      else
+      {
+        <table class="fn-table">
+          <thead><tr><th>@L["Date"]</th><th>@L["Number"]</th><th>@L["Description"]</th><th>@L["Amount"]</th><th></th></tr></thead>
+          <tbody>
+            @foreach (var e in _items)
+            {
+              <tr data-entry="@e.Id">
+                <td><bdi dir="ltr">@e.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-open-entry" @onclick="() => OpenAsync(e.Id)" disabled="@Busy">
+                    @if (e.Number is null)
+                    {
+                      @L["Draft"]
+                    }
+                    else
+                    {
+                      <bdi dir="ltr">@e.Number</bdi>
+                    }
+                  </button>
+                </td>
+                <td dir="auto">@e.Description</td>
+                <td><bdi dir="ltr">@Amount(e.Total) @e.Currency</bdi></td>
+                <td class="fn-muted">
+                  @if (e.ReversedByNumber is not null)
+                  {
+                    @L["Reversed"]
+                  }
+                  else if (e.ReversesNumber is not null)
+                  {
+                    @L["Reversal"]
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (_total > PageSize)
+        {
+          <div class="fn-pager">
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(Busy || _skip == 0)" @onclick="() => PageAsync(-PageSize)">@L["Newer"]</button>
+            <span class="fn-muted"><bdi dir="ltr">@(_skip + 1)-@(_skip + _items.Count) / @_total</bdi></span>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(Busy || _skip + PageSize >= _total)" @onclick="() => PageAsync(PageSize)">@L["Older"]</button>
+          </div>
+        }
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr, string BaseCurrency);
+  private sealed record Currency(string Code, int Decimals);
+
+  private const int PageSize = 20;
+
+  private List<Company> _companies = [];
+  private List<Currency> _currencies = [];
+  private string _company = "";
+  private List<AccountDto> _accounts = [];
+  private List<EntrySummaryDto> _items = [];
+  private int _total;
+  private int _skip;
+  private bool _loaded;
+
+  private bool _open;
+  private EntryDto? _entry;
+  private DateOnly _date;
+  private string _description = "";
+  private List<JournalLine> _rows = [];
+  private List<JournalAccount> _choices = [];
+  private MudTailJournalGrid? _grid;
+  private int _key;
+  private int _decimals = 2;
+  private bool _reversing;
+  private DateOnly _reverseDate;
+  private bool _confirmDelete;
+
+  private bool Posted => _entry?.Status == EntryStatus.Posted;
+
+  private string Amount(decimal value) => value.ToString("N" + _decimals, CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      // MasterData's own lists, read as JSON: this module does not reference that module's client.
+      var masterData = HttpClients.CreateClient(HttpClientNames.WebApi);
+      _companies = await masterData.GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _currencies = await masterData.GetFromJsonAsync<List<Currency>>("api/erp-masterdata/currencies") ?? [];
+    });
+    _company = _companies.FirstOrDefault()?.Code ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length > 0)
+    {
+      var currency = _companies.FirstOrDefault(c => c.Code == _company)?.BaseCurrency;
+      _decimals = _currencies.FirstOrDefault(c => c.Code == currency)?.Decimals ?? 2;
+      await RunAsync(async () =>
+      {
+        _accounts = [.. await Api.ListAccountsAsync(_company)];
+        await ListAsync();
+      });
+    }
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private async Task ListAsync()
+  {
+    var page = await Api.ListJournalAsync(_company, null, _skip, PageSize);
+    (_items, _total) = ([.. page.Items], page.Total);
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_items, _total, _skip) = ([], 0, 0);
+    Close();
+    await LoadAsync();
+  }
+
+  private Task PageAsync(int by)
+  {
+    _skip = Math.Max(0, _skip + by);
+    return RunAsync(ListAsync);
+  }
+
+  private void OpenNew() => Show(null);
+
+  private Task OpenAsync(int id) => RunAsync(async () => Show(await Api.GetEntryAsync(_company, id)));
+
+  /// <summary>Puts an entry, or a new one, in the grid.</summary>
+  private void Show(EntryDto? entry)
+  {
+    (_entry, _open, _reversing, _confirmDelete) = (entry, true, false, false);
+    _date = entry?.Date ?? DateOnly.FromDateTime(DateTime.Today);
+    _description = entry?.Description ?? "";
+    _rows = entry is null ? [] : Lines(entry, swapped: false);
+
+    // Accounts that take entries, and those this entry already has.
+    var used = entry?.Lines.Select(l => l.Account).ToHashSet() ?? [];
+    _choices = [.. _accounts.Where(a => (!a.IsGroup && a.IsActive) || used.Contains(a.Code))
+      .Select(a => new JournalAccount(a.Code, Name(a.NameEn, a.NameAr)))];
+    _key++;
+  }
+
+  private static List<JournalLine> Lines(EntryDto entry, bool swapped) =>
+  [
+    .. entry.Lines.Select(l => (Line: l, Debit: swapped ? l.Credit : l.Debit, Credit: swapped ? l.Debit : l.Credit))
+      .Select(x => new JournalLine
+      {
+        Account = x.Line.Account,
+        Description = x.Line.Description,
+        Debit = x.Debit == 0 ? null : x.Debit,
+        Credit = x.Credit == 0 ? null : x.Credit
+      })
+  ];
+
+  private void Close() => (_open, _entry, _reversing) = (false, null, false);
+
+  private async Task SaveDraftAsync(IReadOnlyList<JournalLine> lines)
+  {
+    List<LineInput> input = [.. lines.Select(l => new LineInput { Account = l.Account, Description = l.Description, Debit = l.Debit, Credit = l.Credit })];
+    _entry = _entry is null
+      ? await Api.CreateEntryAsync(_company, new EntryInput { Date = _date, Description = _description, Lines = input })
+      : await Api.UpdateEntryAsync(_company, _entry.Id, new EntryEdit { Version = _entry.Version, Date = _date, Description = _description, Lines = input });
+  }
+
+  private async Task SaveAsync(JournalEntry entry)
+  {
+    var saved = await RunAsync(() => SaveDraftAsync(entry.Rows), then: ListAsync, toast: false);
+    if (_grid is null) return;
+    if (saved) await _grid.MarkSavedAsync();
+    else await _grid.ShowMessageAsync(Error ?? "");
+  }
+
+  private async Task PostAsync(JournalEntry entry)
+  {
+    var posted = await RunAsync(async () =>
+    {
+      // Saved first, so what is posted is what is on screen; a refused posting leaves the draft.
+      await SaveDraftAsync(entry.Rows);
+      _entry = await Api.PostEntryAsync(_company, _entry!.Id, new PostRequest { Version = _entry.Version });
+    }, toast: false);
+    var error = Error;
+    await RunAsync(ListAsync);
+    if (_grid is null) return;
+    if (!posted)
+    {
+      Error = error;
+      await _grid.ShowMessageAsync(error ?? "");
+      return;
+    }
+    await _grid.MarkPostedAsync();
+    await MudTail.ToastAsync(L["Posted as {0}.", _entry!.Number ?? ""], "success");
+  }
+
+  private void StartReversal()
+  {
+    if (_entry is null) return;
+    _reversing = true;
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    _reverseDate = today < _entry.Date ? _entry.Date : today;
+    _rows = Lines(_entry, swapped: true);
+    _key++;
+  }
+
+  private void CancelReversal() => Show(_entry);
+
+  private Task ReverseAsync()
+  {
+    if (_entry is not { } original) return Task.CompletedTask;
+    return RunAsync(async () =>
+    {
+      var reversal = await Api.ReverseEntryAsync(_company, original.Id, new ReverseRequest { Version = original.Version, Date = _reverseDate });
+      Show(reversal);
+      await MudTail.ToastAsync(L["Posted as {0}.", reversal.Number ?? ""], "success");
+    }, then: ListAsync);
+  }
+
+  private async Task DeleteAsync()
+  {
+    if (_entry is not { Number: null } draft) return;
+    if (!_confirmDelete) { _confirmDelete = true; return; }
+    await RunAsync(async () =>
+    {
+      await Api.DeleteEntryAsync(_company, draft.Id, draft.Version);
+      await MudTail.ToastAsync(L["Removed."], "success");
+      Close();
+    }, then: ListAsync);
+  }
+}

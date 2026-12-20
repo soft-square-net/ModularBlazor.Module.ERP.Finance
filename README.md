@@ -24,7 +24,8 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
 
 The module's id, route prefix and database schema are `erp-finance`; its permissions are `erp-finance.accounts.read` and
 `erp-finance.accounts.write`, `erp-finance.periods.read`, `erp-finance.periods.write` and `erp-finance.periods.close`
-(never held while acting as another user).
+(never held while acting as another user), and `erp-finance.journal.read`, `erp-finance.journal.write` and
+`erp-finance.journal.post` (never held while acting).
 
 ## The chart of accounts
 
@@ -66,7 +67,7 @@ be removed while all its periods are open and nothing was numbered in it.
 
 Documents get numbers such as `JV-2027-000001`: a prefix, the year's code and a counter that starts at 1 each year.
 `IDocumentNumbers.NextAsync` takes a number inside the transaction that saves the document, so there are no gaps.
-Nothing calls it yet: journal entries, which will, are the next slice. The checks before a period closes come later too.
+The checks before a period closes come in a later slice.
 
 | Route (under `/api/erp-finance`) | Permission |
 | --- | --- |
@@ -76,6 +77,26 @@ Nothing calls it yet: journal entries, which will, are the next slice. The check
 | `PUT /fiscal-years/{company}/{code}/periods/{number}` `{ version, status, reason }` | `erp-finance.periods.close` |
 
 Each new period and each status change publishes `erp-finance.period-changed.v1`.
+
+## Journal
+
+Entries are typed in MudTail's Journal Entry Grid, in the company's base currency. A **draft** needs no balance and no
+number and can be changed or removed. **Posting** checks on the server that debit equals credit, that every account
+takes entries and is active, and that the date's period is open (or soft closed and the caller closes periods), then
+numbers the entry and freezes it. A posted entry is corrected by **reversing** it: a new posted entry with the sides
+swapped, linked both ways. An account with entries cannot be removed or become a group.
+
+| Route (under `/api/erp-finance`) | Permission |
+| --- | --- |
+| `GET /journal/{company}?status&skip&take`, `GET /journal/{company}/{id}` | `erp-finance.journal.read` |
+| `POST /journal/{company}`, `PUT` and `DELETE /journal/{company}/{id}` | `erp-finance.journal.write` |
+| `POST /journal/{company}/{id}/post` and `/reverse` | `erp-finance.journal.post` |
+
+Each posting publishes `erp-finance.journal-posted.v1`. Cost centres and foreign currency are not there yet: the grid
+needs those columns first.
+
+Amounts are `decimal(19,4)`. NSwag writes them as `double`, so the client project changes them back to `decimal` after
+generating.
 
 ## MasterData
 
@@ -151,7 +172,7 @@ under `/api/erp-finance`.
 
 The client parts are two assemblies, uploaded on the client's Client Modules page (`/client-modules`), the API client
 first: `ModularBlazor.Module.ERP.Finance.Client.dll` (hidden; other client modules may depend on it) and
-`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart and period screens). The playground builds all three for you: `playground/out/erp-finance.zip`
+`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart, journal and period screens). The playground builds all three for you: `playground/out/erp-finance.zip`
 and `playground/out/client/`.
 
 ## Developing
@@ -196,7 +217,8 @@ The swap needs a Platform checkout with the dev reload (ModularBlazor.Platform 1
 
 In Development the platform seeds the tenants `acme` and `globex`. The playground grants the module's permissions in
 `acme` to the dev accounts through `Access:DevGrants`: `acme-admin@modular.local` gets `erp-finance.*`,
-`editor@modular.local` gets `erp-finance.accounts.read` and `erp-finance.periods.read`. Their passwords are in the platform's
+`editor@modular.local` gets `erp-finance.accounts.read`, `erp-finance.periods.read` and
+`erp-finance.journal.read`. Their passwords are in the platform's
 `WebApi.Identity.Server/appsettings.Development.json`. Sign in on http://localhost:5070 as `acme-admin@modular.local`
 and open **Finance** for the chart of accounts; the API is browsable at http://localhost:5080/scalar.
 
