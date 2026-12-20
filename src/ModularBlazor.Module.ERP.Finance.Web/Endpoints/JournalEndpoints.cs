@@ -5,7 +5,7 @@ namespace ModularBlazor.Module.ERP.Finance.Web.Endpoints;
 
 public static class JournalEndpoints
 {
-    public sealed record EntryInput(DateOnly Date, string? Description, IReadOnlyList<LineInput> Lines);
+    public sealed record EntryInput(DateOnly Date, string? Description, IReadOnlyList<LineInput> Lines, bool Opening = false);
 
     public sealed record EntryEdit(int Version, DateOnly Date, string? Description, IReadOnlyList<LineInput> Lines);
 
@@ -32,7 +32,7 @@ public static class JournalEndpoints
         (await sender.Send(new GetEntryQuery(company, id), ct)).ToOkResult();
 
     private static async Task<Results<Created<EntryDto>, ProblemHttpResult>> CreateAsync(string company, EntryInput b, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new CreateEntryCommand(company, b.Date, b.Description, b.Lines), ct))
+        (await sender.Send(new CreateEntryCommand(company, b.Date, b.Description, b.Lines, b.Opening), ct))
         .ToCreatedResult(e => $"journal/{company}/{e.Id}");
 
     private static async Task<Results<Ok<EntryDto>, ProblemHttpResult>> UpdateAsync(string company, int id, EntryEdit b, ISender sender, CancellationToken ct) =>

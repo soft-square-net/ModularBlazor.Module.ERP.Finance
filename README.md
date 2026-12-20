@@ -68,7 +68,12 @@ be removed while all its periods are open and nothing was numbered in it.
 
 Documents get numbers such as `JV-2027-000001`: a prefix, the year's code and a counter that starts at 1 each year.
 `IDocumentNumbers.NextAsync` takes a number inside the transaction that saves the document, so there are no gaps.
-The checks before a period closes come in a later slice.
+
+**Closing** a period is refused while an earlier period is not closed, a draft entry is dated in it, or a request from
+another module dated in it is not booked (retry it, or dismiss it on the posting screen). Comparing control accounts
+with their subledgers comes with invoices and payments.
+
+`GET /fiscal-years/{company}/{code}/periods/{number}/close-checks` (`erp-finance.periods.close`) lists what stops it.
 
 | Route (under `/api/erp-finance`) | Permission |
 | --- | --- |
@@ -98,6 +103,12 @@ needs those columns first.
 
 Amounts are `decimal(19,4)`. NSwag writes them as `double`, so the client project changes them back to `decimal` after
 generating.
+
+## Opening balances
+
+The balances brought from before the books started are a journal entry marked **Opening balances**, typed and posted
+like any other, dated the first day of the company's first fiscal year. There is one at a time: to correct it, reverse
+it (on the same date) and enter it again. Reports count it as opening balance, not as movement.
 
 ## Trial balance and general ledger
 
@@ -149,7 +160,7 @@ cannot even be read (no document, or a source module that is not the sender) end
 | `GET /posting-rules/{company}` | `erp-finance.posting.read` |
 | `PUT /posting-rules/{company}` `{ documentType, role, side, account }`, `DELETE /posting-rules/{company}/{id}` | `erp-finance.posting.write` |
 | `GET /posting-requests/{company}?status` (newest 100) | `erp-finance.posting.read` |
-| `POST /posting-requests/{company}/{id}/retry` | `erp-finance.journal.post` |
+| `POST /posting-requests/{company}/{id}/retry` and `/dismiss` | `erp-finance.journal.post` |
 
 ## MasterData
 

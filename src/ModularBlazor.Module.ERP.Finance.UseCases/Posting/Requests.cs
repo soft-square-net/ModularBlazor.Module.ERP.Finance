@@ -60,6 +60,11 @@ public sealed class RequestProcessor(
                         $"Version {record.DocumentVersion} of this document is booked as {record.EntryNumber}; send the difference as its own document."));
                 return;
             }
+            if (record.Status == RequestStatus.Dismissed && document.Version == record.DocumentVersion)
+            {
+                Publish(new PostingRejected(document, record.CompanyCode, record.RejectionCode!, record.Reason!));
+                return;
+            }
         }
         else
         {

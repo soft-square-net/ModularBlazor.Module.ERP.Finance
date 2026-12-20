@@ -360,6 +360,57 @@
         }
       }
     },
+    "/api/erp-finance/fiscal-years/{company}/{code}/periods/{number}/close-checks": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_CheckPeriodClose",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CloseProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/fiscal-years/{company}/{code}/periods/{number}": {
       "put": {
         "tags": [
@@ -1209,6 +1260,46 @@
         }
       }
     },
+    "/api/erp-finance/posting-requests/{company}/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_DismissPostingRequest",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/posting-requests/{company}/{id}/retry": {
       "post": {
         "tags": [
@@ -1346,6 +1437,26 @@
         ],
         "type": "string"
       },
+      "CloseProblem": {
+        "required": [
+          "code",
+          "count",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "EntryDto": {
         "required": [
           "id",
@@ -1357,7 +1468,8 @@
           "reversesNumber",
           "reversedByNumber",
           "version",
-          "lines"
+          "lines",
+          "opening"
         ],
         "type": "object",
         "properties": {
@@ -1405,6 +1517,9 @@
             "items": {
               "$ref": "#/components/schemas/LineDto"
             }
+          },
+          "opening": {
+            "type": "boolean"
           }
         }
       },
@@ -1462,6 +1577,10 @@
             "items": {
               "$ref": "#/components/schemas/LineInput"
             }
+          },
+          "opening": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1489,7 +1608,8 @@
           "total",
           "currency",
           "reversesNumber",
-          "reversedByNumber"
+          "reversedByNumber",
+          "opening"
         ],
         "type": "object",
         "properties": {
@@ -1531,6 +1651,9 @@
               "null",
               "string"
             ]
+          },
+          "opening": {
+            "type": "boolean"
           }
         }
       },
@@ -2105,7 +2228,8 @@
       "RequestStatus": {
         "enum": [
           "Posted",
-          "Rejected"
+          "Rejected",
+          "Dismissed"
         ],
         "type": "string"
       },

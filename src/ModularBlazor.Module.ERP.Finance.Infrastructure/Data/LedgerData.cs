@@ -27,10 +27,10 @@ public sealed class LedgerData(FinanceDbContext db) : ILedgerData
     private static IQueryable<AccountSums> Sum(IQueryable<Row> rows, ReportFilter filter) =>
         rows.GroupBy(r => r.Line.AccountCode).Select(g => new AccountSums(
             g.Key,
-            g.Sum(r => r.Entry.Date < filter.From ? r.Line.Debit - r.Line.Credit : 0),
+            g.Sum(r => r.Entry.IsOpening || r.Entry.Date < filter.From ? r.Line.Debit - r.Line.Credit : 0),
             g.Sum(r => r.Entry.Date < filter.YearStart ? r.Line.Debit - r.Line.Credit : 0),
-            g.Sum(r => r.Entry.Date >= filter.From ? r.Line.Debit : 0),
-            g.Sum(r => r.Entry.Date >= filter.From ? r.Line.Credit : 0)));
+            g.Sum(r => !r.Entry.IsOpening && r.Entry.Date >= filter.From ? r.Line.Debit : 0),
+            g.Sum(r => !r.Entry.IsOpening && r.Entry.Date >= filter.From ? r.Line.Credit : 0)));
 
     public async Task<IReadOnlyList<AccountSums>> SumsAsync(ReportFilter filter, CancellationToken ct) =>
         await Sum(Upto(filter), filter).ToListAsync(ct);
@@ -40,7 +40,7 @@ public sealed class LedgerData(FinanceDbContext db) : ILedgerData
         var rows = Upto(filter).Where(r => r.Line.AccountCode == account);
         var sums = (await Sum(rows, filter).ToListAsync(ct)).FirstOrDefault() ?? new AccountSums(account, 0, 0, 0, 0);
 
-        var inRange = rows.Where(r => r.Entry.Date >= filter.From)
+        var inRange = rows.Where(r => !r.Entry.IsOpening && r.Entry.Date >= filter.From)
             .OrderBy(r => r.Entry.Date).ThenBy(r => r.Entry.Number).ThenBy(r => r.Line.LineNumber);
         var count = await inRange.CountAsync(ct);
         var before = skip == 0 ? 0 : await inRange.Take(skip).SumAsync(r => r.Line.Debit - r.Line.Credit, ct);

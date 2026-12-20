@@ -78,14 +78,27 @@ public sealed class DeleteFiscalYearHandler(IRepository<FiscalYear> years)
 public sealed record SetPeriodStatusCommand(string Company, string Code, int Number, int Version, PeriodStatus Status, string? Reason)
     : ICommand<Result<FiscalYearDto>>;
 
-public sealed class SetPeriodStatusHandler(IRepository<FiscalYear> years, IIntegrationEvents events)
+public sealed class SetPeriodStatusHandler(
+    IRepository<FiscalYear> years, IIntegrationEvents events, CloseChecks checks, ITransactions transactions, IPostingPeriods periods)
     : ICommandHandler<SetPeriodStatusCommand, Result<FiscalYearDto>>
 {
-    public async ValueTask<Result<FiscalYearDto>> Handle(SetPeriodStatusCommand command, CancellationToken ct)
+    public async ValueTask<Result<FiscalYearDto>> Handle(SetPeriodStatusCommand command, CancellationToken ct) =>
+        await transactions.RunAsync<Result<FiscalYearDto>>(token => SetAsync(command, token), ct);
+
+    private async Task<Result<FiscalYearDto>> SetAsync(SetPeriodStatusCommand command, CancellationToken ct)
     {
         if (await years.FindAsync(command.Company, command.Code, ct) is not { } year)
             return Result<FiscalYearDto>.NotFound($"There is no year {command.Code}.");
         if (year.Version != command.Version) return Result<FiscalYearDto>.Conflict(Stale.Message($"The year {year.Code}"));
+
+        if (command.Status == PeriodStatus.Closed
+            && year.Periods.FirstOrDefault(p => p.Number == command.Number) is { } closing && closing.Status != PeriodStatus.Closed)
+        {
+            // Locked as a posting locks it, so nothing is posted between the checks and the close.
+            await periods.LockAsync(year.CompanyCode, closing.StartDate, ct);
+            if (await checks.RunAsync(year.CompanyCode, closing, ct) is { Count: > 0 } problems)
+                return Result<FiscalYearDto>.Conflict([.. problems.Select(p => p.Reason)]);
+        }
 
         var period = year.SetStatus(command.Number, command.Status, command.Reason);
         if (year.Version != command.Version)

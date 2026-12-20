@@ -133,5 +133,13 @@
   "A positive balance is a debit balance.": "الرصيد الموجب رصيد مدين.",
   "Previous": "السابق",
   "Next": "التالي",
-  "{0} to {1} of {2}": "{0} إلى {1} من {2}"
+  "{0} to {1} of {2}": "{0} إلى {1} من {2}",
+  "Period {0} cannot close yet:": "لا يمكن إقفال الفترة {0} بعد:",
+  "{0} earlier periods are not closed.": "{0} فترة سابقة غير مقفلة.",
+  "{0} draft entries are dated in it.": "{0} قيد مسودة مؤرخ فيها.",
+  "{0} requests from other modules dated in it are not booked.": "{0} طلب من وحدات أخرى مؤرخ فيها لم يُقيَّد.",
+  "Opening balances": "الأرصدة الافتتاحية",
+  "Dismissed": "متجاهَل",
+  "Dismiss": "تجاهل",
+  "Press again to dismiss": "اضغط مرة أخرى للتجاهل"
 }

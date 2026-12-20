@@ -98,10 +98,27 @@ public sealed class RetryRequestHandler(IRepository<PostingRecord> records, Requ
                 return Result<RequestDto>.NotFound("There is no such request.");
             if (record.Status == RequestStatus.Posted)
                 return Result<RequestDto>.Conflict($"It is already booked as {record.EntryNumber}.");
+            if (record.Status == RequestStatus.Dismissed) return Result<RequestDto>.Conflict("It was dismissed.");
 
             await processor.ProcessAsync(
                 JsonSerializer.Deserialize<PostingRequested>(record.Request, IntegrationEnvelope.JsonOptions)!, token);
             await records.SaveChangesAsync(token);
             return RequestDto.From(record);
         }, ct);
+}
+
+/// <summary>Gives up on a rejected request, so it no longer holds its period open. A newer version is taken again.</summary>
+public sealed record DismissRequestCommand(string Company, int Id) : ICommand<Result<RequestDto>>;
+
+public sealed class DismissRequestHandler(IRepository<PostingRecord> records) : ICommandHandler<DismissRequestCommand, Result<RequestDto>>
+{
+    public async ValueTask<Result<RequestDto>> Handle(DismissRequestCommand command, CancellationToken ct)
+    {
+        var record = await records.GetByIdAsync(command.Id, ct);
+        if (record is null || record.CompanyCode != command.Company.ToUpperInvariant())
+            return Result<RequestDto>.NotFound("There is no such request.");
+        record.Dismiss();
+        await records.UpdateAsync(record, ct);
+        return RequestDto.From(record);
+    }
 }

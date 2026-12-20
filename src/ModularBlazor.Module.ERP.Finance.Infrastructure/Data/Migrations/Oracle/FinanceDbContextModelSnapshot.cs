@@ -247,6 +247,9 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
 
+                    b.Property<bool>("IsOpening")
+                        .HasColumnType("BOOLEAN");
+
                     b.Property<string>("Number")
                         .HasMaxLength(40)
                         .HasColumnType("NVARCHAR2(40)");

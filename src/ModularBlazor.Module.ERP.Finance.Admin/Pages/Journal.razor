@@ -66,7 +66,7 @@
       {
         <form class="fn-form fn-reopen" @onsubmit="ReverseAsync" @onsubmit:preventDefault>
           <p class="mud-typography mud-typography-body2">@L["Check the reversing lines, choose its date and confirm. It is posted at once."]</p>
-          <label class="fn-field">@L["Date of the reversal"]<input id="fn-reverse-date" class="mud-input-slot" type="date" required @bind="_reverseDate" /></label>
+          <label class="fn-field">@L["Date of the reversal"]<input id="fn-reverse-date" class="mud-input-slot" type="date" required @bind="_reverseDate" disabled="@(_entry?.Opening == true)" /></label>
           <div class="fn-row-actions">
             <button type="submit" id="fn-confirm-reverse" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" disabled="@Busy">@L["Confirm the reversal"]</button>
             <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="CancelReversal">@L["Cancel"]</button>
@@ -76,7 +76,15 @@
       else
       {
         <div class="fn-entry-head">
-          <label class="fn-field">@L["Date"]<input id="fn-date" class="mud-input-slot" type="date" @bind="_date" disabled="@Posted" /></label>
+          @if (_entry is null)
+          {
+            <label class="fn-check"><input id="fn-opening" type="checkbox" checked="@_opening" @onchange="ChooseOpeningAsync" /> @L["Opening balances"]</label>
+          }
+          else if (_entry.Opening)
+          {
+            <span class="fn-status fn-status-open">@L["Opening balances"]</span>
+          }
+          <label class="fn-field">@L["Date"]<input id="fn-date" class="mud-input-slot" type="date" @bind="_date" disabled="@(Posted || _opening)" /></label>
           <label class="fn-field fn-grow">@L["Description"]<input id="fn-description" class="mud-input-slot" dir="auto" maxlength="500" @bind="_description" disabled="@Posted" /></label>
         </div>
       }
@@ -137,6 +145,10 @@
                   {
                     @L["Reversal"]
                   }
+                  else if (e.Opening)
+                  {
+                    @L["Opening balances"]
+                  }
                 </td>
               </tr>
             }
@@ -182,6 +194,7 @@
   private bool _reversing;
   private DateOnly _reverseDate;
   private bool _confirmDelete;
+  private bool _opening;
 
   private bool Posted => _entry?.Status == EntryStatus.Posted;
 
@@ -246,6 +259,7 @@
   {
     (_entry, _open, _reversing, _confirmDelete) = (entry, true, false, false);
     _date = entry?.Date ?? DateOnly.FromDateTime(DateTime.Today);
+    _opening = entry?.Opening ?? false;
     _description = entry?.Description ?? "";
     _rows = entry is null ? [] : Lines(entry, swapped: false);
 
@@ -274,7 +288,7 @@
   {
     List<LineInput> input = [.. lines.Select(l => new LineInput { Account = l.Account, Description = l.Description, Debit = l.Debit, Credit = l.Credit })];
     _entry = _entry is null
-      ? await Api.CreateEntryAsync(_company, new EntryInput { Date = _date, Description = _description, Lines = input })
+      ? await Api.CreateEntryAsync(_company, new EntryInput { Date = _date, Description = _description, Lines = input, Opening = _opening })
       : await Api.UpdateEntryAsync(_company, _entry.Id, new EntryEdit { Version = _entry.Version, Date = _date, Description = _description, Lines = input });
   }
 
@@ -312,12 +326,31 @@
     if (_entry is null) return;
     _reversing = true;
     var today = DateOnly.FromDateTime(DateTime.Today);
-    _reverseDate = today < _entry.Date ? _entry.Date : today;
+    // Opening balances are reversed on their own date.
+    _reverseDate = _entry.Opening || today < _entry.Date ? _entry.Date : today;
     _rows = Lines(_entry, swapped: true);
     _key++;
   }
 
   private void CancelReversal() => Show(_entry);
+
+  /// <summary>Opening balances are dated the first day of the company's first fiscal year.</summary>
+  private async Task ChooseOpeningAsync(ChangeEventArgs e)
+  {
+    _opening = e.Value is true;
+    if (!_opening)
+    {
+      _date = DateOnly.FromDateTime(DateTime.Today);
+      return;
+    }
+    // Without the permission to read the years the date is typed, and the server says when it is wrong.
+    await RunAsync(async () =>
+    {
+      var years = await Api.ListFiscalYearsAsync(_company);
+      if (years.Count > 0) _date = years.Min(y => y.StartDate);
+    }, toast: false);
+    Error = null;
+  }
 
   private Task ReverseAsync()
   {

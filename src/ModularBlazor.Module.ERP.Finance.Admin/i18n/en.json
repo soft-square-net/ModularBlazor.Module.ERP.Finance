@@ -133,5 +133,13 @@
   "A positive balance is a debit balance.": "A positive balance is a debit balance.",
   "Previous": "Previous",
   "Next": "Next",
-  "{0} to {1} of {2}": "{0} to {1} of {2}"
+  "{0} to {1} of {2}": "{0} to {1} of {2}",
+  "Period {0} cannot close yet:": "Period {0} cannot close yet:",
+  "{0} earlier periods are not closed.": "{0} earlier periods are not closed.",
+  "{0} draft entries are dated in it.": "{0} draft entries are dated in it.",
+  "{0} requests from other modules dated in it are not booked.": "{0} requests from other modules dated in it are not booked.",
+  "Opening balances": "Opening balances",
+  "Dismissed": "Dismissed",
+  "Dismiss": "Dismiss",
+  "Press again to dismiss": "Press again to dismiss"
 }

@@ -67,11 +67,15 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
     public int Version { get; private set; }
     public IReadOnlyList<JournalLine> Lines => _lines;
 
+    /// <summary>Balances brought from before the books started: reports count it as opening, not as movement.</summary>
+    public bool IsOpening { get; private set; }
+
     public decimal Total => _lines.Sum(l => l.Debit);
 
-    public static JournalEntry Create(string companyCode, string currency, DateOnly date, string? description, IReadOnlyList<LineInput> lines, string? user)
+    public static JournalEntry Create(string companyCode, string currency, DateOnly date, string? description, IReadOnlyList<LineInput> lines, string? user,
+        bool opening = false)
     {
-        var entry = new JournalEntry { CompanyCode = companyCode, Currency = currency, Status = EntryStatus.Draft, CreatedBy = user };
+        var entry = new JournalEntry { CompanyCode = companyCode, Currency = currency, Status = EntryStatus.Draft, CreatedBy = user, IsOpening = opening };
         entry.Set(date, description, lines);
         return entry;
     }
@@ -106,8 +110,10 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
         if (ReversedByNumber is not null) throw new DomainException($"{Number} is already reversed by {ReversedByNumber}.");
         if (date < Date) throw new DomainException($"A reversal is not dated before its entry ({Date:yyyy-MM-dd}).");
 
+        if (IsOpening && date != Date) throw new DomainException($"Opening balances are reversed on their own date ({Date:yyyy-MM-dd}).");
+
         var reversal = Create(CompanyCode, Currency, date, string.IsNullOrWhiteSpace(description) ? Description : description,
-            [.. _lines.OrderBy(l => l.LineNumber).Select(l => new LineInput(l.AccountCode, l.Description, l.Credit, l.Debit, l.CostCentre))], user);
+            [.. _lines.OrderBy(l => l.LineNumber).Select(l => new LineInput(l.AccountCode, l.Description, l.Credit, l.Debit, l.CostCentre))], user, IsOpening);
         reversal.ReversesNumber = Number;
         return reversal;
     }
@@ -187,4 +193,18 @@ public sealed class EntriesOnAccountSpec : Specification<JournalEntry>
 {
     public EntriesOnAccountSpec(string companyCode, string accountCode) =>
         Query.Where(e => e.CompanyCode == companyCode && e.Lines.Any(l => l.AccountCode == accountCode));
+}
+
+/// <summary>A company's opening balances in force: the entry, or draft, that is neither reversed nor a reversal.</summary>
+public sealed class OpeningEntriesSpec : Specification<JournalEntry>
+{
+    public OpeningEntriesSpec(string companyCode) =>
+        Query.Where(e => e.CompanyCode == companyCode && e.IsOpening && e.ReversedByNumber == null && e.ReversesNumber == null)
+            .AsNoTracking();
+}
+
+public sealed class DraftsInRangeSpec : Specification<JournalEntry>
+{
+    public DraftsInRangeSpec(string companyCode, DateOnly from, DateOnly to) =>
+        Query.Where(e => e.CompanyCode == companyCode && e.Status == EntryStatus.Draft && e.Date >= from && e.Date <= to);
 }

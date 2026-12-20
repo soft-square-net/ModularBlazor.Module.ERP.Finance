@@ -104,6 +104,10 @@
                   {
                     <span class="fn-status fn-status-open">@L["Posted"]</span> <bdi dir="ltr">@r.EntryNumber</bdi>
                   }
+                  else if (r.Status == RequestStatus.Dismissed)
+                  {
+                    <span class="fn-status fn-muted">@L["Dismissed"]</span> <bdi dir="ltr">@r.Reason</bdi>
+                  }
                   else
                   {
                     <span class="fn-status fn-status-closed">@L["Rejected"]</span> <bdi dir="ltr">@r.Reason</bdi>
@@ -113,6 +117,7 @@
                   @if (r.Status == RequestStatus.Rejected)
                   {
                     <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small fn-retry" @onclick="() => RetryAsync(r)" disabled="@Busy">@L["Try again"]</button>
+                    <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small fn-dismiss" @onclick="() => DismissAsync(r)" disabled="@Busy">@(_dismiss == r.Id ? L["Press again to dismiss"] : L["Dismiss"])</button>
                   }
                 </td>
               </tr>
@@ -139,6 +144,7 @@
   private EntrySide _side = EntrySide.Debit;
   private string _account = "";
   private int _confirm;
+  private int _dismiss;
 
   private string AccountLabel(string code) =>
     _accounts.FirstOrDefault(a => a.Code == code) is { } a ? $"{code} - {Name(a.NameEn, a.NameAr)}" : code;
@@ -195,6 +201,17 @@
       await Api.DeletePostingRuleAsync(_company, rule.Id);
       await MudTail.ToastAsync(L["Removed."], "success");
       _confirm = 0;
+    }, then: LoadAsync);
+  }
+
+  private async Task DismissAsync(RequestDto request)
+  {
+    if (_dismiss != request.Id) { _dismiss = request.Id; return; }
+    await RunAsync(async () =>
+    {
+      await Api.DismissPostingRequestAsync(_company, request.Id);
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _dismiss = 0;
     }, then: LoadAsync);
   }
 

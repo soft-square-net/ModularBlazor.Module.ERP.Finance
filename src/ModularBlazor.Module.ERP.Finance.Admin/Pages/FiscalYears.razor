@@ -81,6 +81,34 @@
           </div>
         </form>
       }
+      @if (_problems is not null)
+      {
+        <div class="fn-reopen fn-problems" role="alert">
+          <p class="mud-typography mud-typography-body2 fn-error">@L["Period {0} cannot close yet:", _problemPeriod]</p>
+          <ul>
+            @foreach (var problem in _problems)
+            {
+              <li data-problem="@problem.Code">
+                @switch (problem.Code)
+                {
+                  case "earlier-open":
+                    @L["{0} earlier periods are not closed.", problem.Count]
+                    break;
+                  case "drafts":
+                    @L["{0} draft entries are dated in it.", problem.Count] <a class="mud-link" href="erp-finance/journal">@L["Journal"]</a>
+                    break;
+                  case "rejected-requests":
+                    @L["{0} requests from other modules dated in it are not booked.", problem.Count] <a class="mud-link" href="erp-finance/posting">@L["Posting from other modules"]</a>
+                    break;
+                  default:
+                    @problem.Reason
+                    break;
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
       <table class="fn-table">
         <thead><tr><th>@L["Period"]</th><th>@L["From"]</th><th>@L["To"]</th><th>@L["Status"]</th><th></th></tr></thead>
         <tbody>
@@ -163,6 +191,8 @@
   private string _code = "";
   private NewYear? _new;
   private Reopening? _reopen;
+  private List<CloseProblem>? _problems;
+  private int _problemPeriod;
   private readonly Dictionary<string, string> _prefixes = [];
   private bool _confirmRemove;
   private bool _loaded;
@@ -200,7 +230,7 @@
     StateHasChanged();
   }
 
-  private void Reset() => (_reopen, _confirmRemove) = (null, ResetPrefixes());
+  private void Reset() => (_reopen, _problems, _confirmRemove) = (null, null, ResetPrefixes());
 
   private bool ResetPrefixes()
   {
@@ -249,7 +279,22 @@
       _reopen = new Reopening { Number = period.Number };
       return Task.CompletedTask;
     }
-    return SetStatusAsync(period.Number, status, null);
+    _problems = null;
+    return status == PeriodStatus.Closed ? CloseAsync(period.Number) : SetStatusAsync(period.Number, status, null);
+  }
+
+  /// <summary>Says what still stops the period from closing; with nothing, closes it (the server checks again).</summary>
+  private async Task CloseAsync(int number)
+  {
+    if (Year is not { } year) return;
+    var clear = false;
+    await RunAsync(async () =>
+    {
+      var problems = await Api.CheckPeriodCloseAsync(_company, year.Code, number);
+      clear = problems.Count == 0;
+      (_problems, _problemPeriod) = (clear ? null : [.. problems], number);
+    });
+    if (clear) await SetStatusAsync(number, PeriodStatus.Closed, null);
   }
 
   private Task ReopenAsync() => _reopen is { } r ? SetStatusAsync(r.Number, PeriodStatus.Open, r.Reason) : Task.CompletedTask;

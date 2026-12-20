@@ -44,7 +44,8 @@ public sealed class PostingTests(PostgreSqlDatabase database) : IClassFixture<Po
     private async Task<Result<EntryDto>> PostAsync(string tenant, int id, int version = 0, bool closer = false)
     {
         await using var context = database.For(tenant);
-        var handler = new PostEntryHandler(new EfRepository<JournalEntry>(context), Poster(context, closer), new Transactions(context));
+        var handler = new PostEntryHandler(new EfRepository<JournalEntry>(context), Poster(context, closer), new Transactions(context),
+            new EfRepository<FiscalYear>(context));
         return await handler.Handle(new PostEntryCommand("HQ", id, version), Ct);
     }
 
@@ -90,6 +91,36 @@ public sealed class PostingTests(PostgreSqlDatabase database) : IClassFixture<Po
 
         (await LoadAsync(tenant, bad)).Status.ShouldBe(EntryStatus.Draft);
         (await PostAsync(tenant, await DraftAsync(tenant))).Value.Number.ShouldBe("JV-2027-000001");
+    }
+
+    [Fact]
+    public async Task ACompanyPostsOneOpeningDatedTheFirstDayOfItsFirstYear()
+    {
+        await SeedAsync("openings");
+        async Task<int> OpeningAsync(DateOnly date)
+        {
+            await using var context = database.For("openings");
+            var entry = JournalEntry.Create("HQ", "EGP", date, "",
+                [new LineInput("1101", "", 10, null), new LineInput("4101", "", null, 10)], "mona", opening: true);
+            context.Add(entry);
+            await context.SaveChangesAsync(Ct);
+            return entry.Id;
+        }
+
+        var late = await OpeningAsync(new DateOnly(2027, 2, 1));
+        (await PostAsync("openings", late)).Errors.Single().ShouldContain("first day");
+        await using (var context = database.For("openings"))
+            await context.JournalEntries.Where(e => e.Id == late).ExecuteDeleteAsync(Ct);
+
+        var first = await OpeningAsync(new DateOnly(2027, 1, 1));
+        var second = await OpeningAsync(new DateOnly(2027, 1, 1));
+        // Two drafts made at once: neither posts until one is removed.
+        (await PostAsync("openings", first)).Errors.Single().ShouldContain("already has opening balances");
+        await using (var context = database.For("openings"))
+            await context.JournalEntries.Where(e => e.Id == second).ExecuteDeleteAsync(Ct);
+
+        // The refusals used no number.
+        (await PostAsync("openings", first)).Value.Number.ShouldBe("JV-2027-000001");
     }
 
     [Fact]

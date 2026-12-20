@@ -17,6 +17,7 @@ public static class PostingEndpoints
     public static void MapRequests(IEndpointRouteBuilder group)
     {
         group.MapGet("/{company}", ListRequestsAsync).RequirePermission(FinancePermissions.PostingRead).WithName("Finance_ListPostingRequests");
+        group.MapPost("/{company}/{id:int}/dismiss", DismissAsync).RequirePermission(FinancePermissions.JournalPost).WithName("Finance_DismissPostingRequest");
         group.MapPost("/{company}/{id:int}/retry", RetryAsync).RequirePermission(FinancePermissions.JournalPost).WithName("Finance_RetryPostingRequest");
     }
 
@@ -32,6 +33,9 @@ public static class PostingEndpoints
     private static async Task<Results<Ok<IReadOnlyList<RequestDto>>, ProblemHttpResult>> ListRequestsAsync(
         string company, ISender sender, CancellationToken ct, RequestStatus? status = null) =>
         (await sender.Send(new ListRequestsQuery(company, status), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<RequestDto>, ProblemHttpResult>> DismissAsync(string company, int id, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new DismissRequestCommand(company, id), ct)).ToOkResult();
 
     private static async Task<Results<Ok<RequestDto>, ProblemHttpResult>> RetryAsync(string company, int id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new RetryRequestCommand(company, id), ct)).ToOkResult();

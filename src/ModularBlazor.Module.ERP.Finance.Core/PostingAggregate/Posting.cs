@@ -60,7 +60,10 @@ public sealed class RulesOnAccountSpec : Specification<PostingRule>
 public enum RequestStatus
 {
     Posted = 1,
-    Rejected = 2
+    Rejected = 2,
+
+    /// <summary>Rejected, and someone decided it will not be booked.</summary>
+    Dismissed = 3
 }
 
 /// <summary>
@@ -104,6 +107,13 @@ public sealed class PostingRecord : AggregateRoot<int>, ITenantOwned
         Version++;
     }
 
+    public void Dismiss()
+    {
+        if (Status != RequestStatus.Rejected) throw new DomainException("Only a rejected request is dismissed.");
+        Status = RequestStatus.Dismissed;
+        Version++;
+    }
+
     public void Posted(string entryNumber) =>
         (Status, EntryNumber, RejectionCode, Reason) = (RequestStatus.Posted, entryNumber, null, null);
 
@@ -123,4 +133,10 @@ public sealed class CompanyRequestsSpec : Specification<PostingRecord>
     public CompanyRequestsSpec(string companyCode, RequestStatus? status) =>
         Query.Where(r => r.CompanyCode == companyCode && (status == null || r.Status == status))
             .OrderByDescending(r => r.Id).Take(100).AsNoTracking();
+}
+
+public sealed class RejectedInRangeSpec : Specification<PostingRecord>
+{
+    public RejectedInRangeSpec(string companyCode, DateOnly from, DateOnly to) =>
+        Query.Where(r => r.CompanyCode == companyCode && r.Status == RequestStatus.Rejected && r.Date >= from && r.Date <= to);
 }
