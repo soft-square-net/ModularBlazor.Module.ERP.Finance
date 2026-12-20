@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Finance",
-    "description": "ERP finance: each company's chart of accounts.",
+    "description": "ERP finance: each company's chart of accounts, fiscal years, periods and document numbers.",
     "version": "0.1.0"
   },
   "servers": [
@@ -248,6 +248,231 @@
           }
         }
       }
+    },
+    "/api/erp-finance/fiscal-years/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListFiscalYears",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FiscalYearDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_CreateFiscalYear",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFiscalYear"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYearDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/fiscal-years/{company}/{code}": {
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_DeleteFiscalYear",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/erp-finance/fiscal-years/{company}/{code}/periods/{number}": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_SetPeriodStatus",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodStatusChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYearDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/fiscal-years/{company}/{code}/numbering/{documentType}": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_SetNumberPrefix",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrefixChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYearDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -345,6 +570,46 @@
           "Expense"
         ],
         "type": "string"
+      },
+      "FiscalYearDto": {
+        "required": [
+          "code",
+          "startDate",
+          "endDate",
+          "version",
+          "periods",
+          "numbering"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PeriodDto"
+            }
+          },
+          "numbering": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NumberingDto"
+            }
+          }
+        }
       },
       "ImportProblem": {
         "required": [
@@ -452,6 +717,131 @@
           },
           "isGroup": {
             "type": "boolean"
+          }
+        }
+      },
+      "NewFiscalYear": {
+        "required": [
+          "code",
+          "startDate",
+          "months"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "months": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NumberingDto": {
+        "required": [
+          "documentType",
+          "prefix",
+          "issued",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "issued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "PeriodDto": {
+        "required": [
+          "number",
+          "startDate",
+          "endDate",
+          "status",
+          "reopenReason"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PeriodStatus"
+          },
+          "reopenReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PeriodStatus": {
+        "enum": [
+          "Open",
+          "SoftClosed",
+          "Closed"
+        ],
+        "type": "string"
+      },
+      "PeriodStatusChange": {
+        "required": [
+          "version",
+          "status",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PeriodStatus"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PrefixChange": {
+        "required": [
+          "version",
+          "prefix"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "prefix": {
+            "type": "string"
           }
         }
       },

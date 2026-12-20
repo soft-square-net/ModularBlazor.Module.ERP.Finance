@@ -45,7 +45,7 @@ public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
 
-    private static readonly Dictionary<string, string> Answers = new()
+    public Dictionary<string, string> Answers { get; } = new()
     {
         ["/api/erp-masterdata/companies"] = """
             [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل" } ]

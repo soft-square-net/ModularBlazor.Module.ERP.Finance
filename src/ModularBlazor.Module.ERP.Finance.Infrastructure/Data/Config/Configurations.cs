@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.Finance.Core;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Config;
 
@@ -32,5 +33,38 @@ public sealed class CompanyCopyConfiguration : IEntityTypeConfiguration<CompanyC
         company.Property(c => c.BaseCurrency).HasMaxLength(3);
         company.Property(c => c.SourceVersion).IsConcurrencyToken();
         company.HasIndex(c => new { c.TenantId, c.Code }).IsUnique();
+    }
+}
+
+public sealed class FiscalYearConfiguration : IEntityTypeConfiguration<FiscalYear>
+{
+    public void Configure(EntityTypeBuilder<FiscalYear> year)
+    {
+        year.ToTable("fiscal_years");
+        year.Property(y => y.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        year.Property(y => y.Code).HasMaxLength(FiscalYear.CodeMaxLength);
+        year.Property(y => y.Version).IsConcurrencyToken();
+        year.HasIndex(y => new { y.TenantId, y.CompanyCode, y.Code }).IsUnique();
+
+        year.OwnsMany(y => y.Periods, period =>
+        {
+            period.ToTable("fiscal_periods");
+            period.WithOwner().HasForeignKey("FiscalYearId");
+            period.HasKey("FiscalYearId", nameof(FiscalPeriod.Number));
+            period.Property(p => p.Number).ValueGeneratedNever();
+            period.Property(p => p.ReopenReason).HasMaxLength(FiscalYear.ReasonMaxLength);
+        });
+        year.HasMany(y => y.Numbering).WithOne().HasForeignKey(c => c.FiscalYearId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class NumberCounterConfiguration : IEntityTypeConfiguration<NumberCounter>
+{
+    public void Configure(EntityTypeBuilder<NumberCounter> counter)
+    {
+        counter.ToTable("number_counters");
+        counter.Property(c => c.DocumentType).HasMaxLength(NumberCounter.DocumentTypeMaxLength);
+        counter.Property(c => c.Prefix).HasMaxLength(NumberCounter.PrefixMaxLength);
+        counter.HasIndex(c => new { c.FiscalYearId, c.DocumentType }).IsUnique();
     }
 }

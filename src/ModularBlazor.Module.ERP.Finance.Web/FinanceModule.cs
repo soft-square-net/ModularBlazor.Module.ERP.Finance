@@ -9,7 +9,7 @@ public sealed class FinanceModule : IRuntimeModule
 {
     public ModuleManifest Manifest { get; } = new("erp-finance", "Finance", "0.1.0", "erp-finance")
     {
-        Description = "ERP finance: each company's chart of accounts.",
+        Description = "ERP finance: each company's chart of accounts, fiscal years, periods and document numbers.",
         DefaultSettings = new Dictionary<string, string?> { ["Finance:ApiBaseUrl"] = "" },
         Permissions = FinancePermissions.All,
         Subscriptions = FinanceEvents.Subscriptions

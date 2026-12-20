@@ -8,7 +8,7 @@ using Oracle.EntityFrameworkCore.Metadata;
 
 #nullable disable
 
-namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Migrations.Oracle
+namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
 {
     [DbContext(typeof(FinanceDbContext))]
     partial class FinanceDbContextModelSnapshot : ModelSnapshot
@@ -132,6 +132,90 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Migrations.Oracle
                     b.ToTable("erp_finance_companies", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.FiscalYear", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("EndDate")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<string>("StartDate")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Code")
+                        .IsUnique();
+
+                    b.ToTable("erp_finance_fiscal_years", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.NumberCounter", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("NVARCHAR2(30)");
+
+                    b.Property<int>("FiscalYearId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("FiscalYearId", "DocumentType")
+                        .IsUnique();
+
+                    b.ToTable("erp_finance_number_counters", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -194,6 +278,56 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Migrations.Oracle
                     b.HasIndex("SentAt", "OccurredAt");
 
                     b.ToTable("erp_finance_integration_outbox", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.FiscalYear", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.FiscalPeriod", "Periods", b1 =>
+                        {
+                            b1.Property<int>("FiscalYearId")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<int>("Number")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<string>("EndDate")
+                                .IsRequired()
+                                .HasColumnType("NVARCHAR2(10)");
+
+                            b1.Property<string>("ReopenReason")
+                                .HasMaxLength(500)
+                                .HasColumnType("NVARCHAR2(500)");
+
+                            b1.Property<string>("StartDate")
+                                .IsRequired()
+                                .HasColumnType("NVARCHAR2(10)");
+
+                            b1.Property<int>("Status")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.HasKey("FiscalYearId", "Number");
+
+                            b1.ToTable("fiscal_periods", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("FiscalYearId");
+                        });
+
+                    b.Navigation("Periods");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.NumberCounter", b =>
+                {
+                    b.HasOne("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.FiscalYear", null)
+                        .WithMany("Numbering")
+                        .HasForeignKey("FiscalYearId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.FiscalYear", b =>
+                {
+                    b.Navigation("Numbering");
                 });
 #pragma warning restore 612, 618
         }

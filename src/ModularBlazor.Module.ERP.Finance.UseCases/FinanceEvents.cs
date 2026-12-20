@@ -7,6 +7,9 @@ public static class FinanceEvents
 {
     public const string AccountChanged = "erp-finance.account-changed.v1";
 
+    /// <summary>A period was made or its status changed.</summary>
+    public const string PeriodChanged = "erp-finance.period-changed.v1";
+
     /// <summary>MasterData's companies, to keep this module's copy.</summary>
     public const string CompanyChanged = "erp-masterdata.company-changed.v1";
 
@@ -18,3 +21,5 @@ public static class FinanceEvents
 public sealed record AccountChanged(
     string CompanyCode, string Code, string NameEn, string NameAr, string Type, string? ParentCode, bool IsGroup,
     bool IsActive, bool Removed, int Version);
+
+public sealed record PeriodChanged(string CompanyCode, string Year, int Number, DateOnly StartDate, DateOnly EndDate, string Status);

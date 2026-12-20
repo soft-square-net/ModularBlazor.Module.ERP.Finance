@@ -36,3 +36,14 @@
   .fn-body-editing > :not(.fn-editor) { grid-column: 1; }
 }
 .fn-tree { max-inline-size: none; }
+
+/* Fiscal periods */
+.fn-table { inline-size: 100%; border-collapse: collapse; }
+.fn-table th, .fn-table td { padding: 6px 8px; text-align: start; border-block-end: 1px solid var(--mud-palette-table-lines, var(--mud-palette-lines-default)); }
+.fn-cell-actions { text-align: end; white-space: nowrap; }
+.fn-status { margin-inline-end: 8px; }
+.fn-status-open { color: var(--mud-palette-success); }
+.fn-status-softclosed { color: var(--mud-palette-warning); }
+.fn-status-closed { color: var(--mud-palette-error); }
+.fn-reopen { max-inline-size: 36rem; margin-block-end: 12px; }
+.fn-numbering { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }

@@ -1,0 +1,292 @@
+@page "/erp-finance/periods"
+@inherits FinancePageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* A company's fiscal years: their monthly periods, who may still post into them, and the document numbers. *@
+
+<PageHeader Title="@L["Fiscal periods"]" />
+
+<div class="mud-container fn-page">
+  <header class="fn-header">
+    <label class="fn-field">@L["Company"]
+      <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    @if (_company.Length > 0)
+    {
+      <div class="fn-actions">
+        @if (_years.Count > 0)
+        {
+          <label class="fn-field">@L["Fiscal year"]
+            <select id="fn-year" class="mud-input-slot" value="@_code" @onchange="ChooseYear" disabled="@Busy">
+              @foreach (var y in _years)
+              {
+                <option value="@y.Code">@y.Code</option>
+              }
+            </select>
+          </label>
+        }
+        <button type="button" id="fn-new-year" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="OpenNew" disabled="@Busy">@L["New fiscal year"]</button>
+      </div>
+    }
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded && _companies.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+  }
+
+  @if (_new is not null)
+  {
+    <section class="mud-paper mud-elevation-2 fn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["New fiscal year"]</h2>
+      <form class="fn-form" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+        <label class="fn-field">@L["Code (used in document numbers)"]<input id="fn-year-code" class="mud-input-slot" dir="ltr" required maxlength="10" @bind="_new.Code" /></label>
+        <label class="fn-field">@L["Starts on"]<input id="fn-year-start" class="mud-input-slot" type="date" required @bind="_new.Start" /></label>
+        <label class="fn-field">@L["Months"]<input id="fn-year-months" class="mud-input-slot" type="number" min="1" max="18" required @bind="_new.Months" /></label>
+        <div class="fn-row-actions">
+          <button type="submit" id="fn-create-year" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Create"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _new = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (_loaded && _company.Length > 0 && _years.Count == 0 && _new is null && Error is null)
+  {
+    <p class="mud-typography mud-typography-body1">@L["This company has no fiscal year yet. Entries need one for their date."]</p>
+  }
+
+  @if (Year is { } year)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Periods of {0}", year.Code]</h2>
+      @if (_reopen is not null)
+      {
+        <form class="fn-form fn-reopen" @onsubmit="ReopenAsync" @onsubmit:preventDefault>
+          <label class="fn-field">@L["Why is period {0} reopened?", _reopen.Number]<input id="fn-reason" class="mud-input-slot" dir="auto" required maxlength="500" @bind="_reopen.Reason" /></label>
+          <div class="fn-row-actions">
+            <button type="submit" id="fn-reopen" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Reopen"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _reopen = null">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+      <table class="fn-table">
+        <thead><tr><th>@L["Period"]</th><th>@L["From"]</th><th>@L["To"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var p in year.Periods)
+          {
+            <tr data-period="@p.Number">
+              <td>@p.Number</td>
+              <td><bdi dir="ltr">@Day(p.StartDate)</bdi></td>
+              <td><bdi dir="ltr">@Day(p.EndDate)</bdi></td>
+              <td>
+                <span class="@($"fn-status fn-status-{p.Status.ToString().ToLowerInvariant()}")">@L[p.Status.ToString()]</span>
+                @if (p.ReopenReason is not null)
+                {
+                  <span class="fn-muted" dir="auto">@L["Reopened: {0}", p.ReopenReason]</span>
+                }
+              </td>
+              <td class="fn-cell-actions">
+                @if (p.Status != PeriodStatus.Open)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-open" @onclick="() => ChangeAsync(p, PeriodStatus.Open)" disabled="@Busy">@L["Reopen"]</button>
+                }
+                @if (p.Status == PeriodStatus.Open)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small fn-soft" @onclick="() => ChangeAsync(p, PeriodStatus.SoftClosed)" disabled="@Busy">@L["Soft close"]</button>
+                }
+                @if (p.Status != PeriodStatus.Closed)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small fn-close" @onclick="() => ChangeAsync(p, PeriodStatus.Closed)" disabled="@Busy">@L["Close"]</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="mud-typography mud-typography-body2 fn-muted">@L["A soft closed period takes entries from accountants only; a closed one takes none."]</p>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Document numbers"]</h2>
+      @foreach (var n in year.Numbering)
+      {
+        <form class="fn-numbering" @onsubmit="() => SavePrefixAsync(n)" @onsubmit:preventDefault>
+          <label class="fn-field">@L["Prefix for {0}", L[n.DocumentType]]
+            <input class="mud-input-slot fn-prefix" dir="ltr" maxlength="10" required value="@Prefix(n)" @onchange="e => _prefixes[n.DocumentType] = e.Value?.ToString() ?? string.Empty" disabled="@(n.Issued > 0)" />
+          </label>
+          <span>@L["Next number:"] <bdi dir="ltr">@n.Next</bdi></span>
+          @if (n.Issued == 0)
+          {
+            <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@Busy">@L["Save"]</button>
+          }
+        </form>
+      }
+    </section>
+
+    <div class="fn-row-actions">
+      <button type="button" id="fn-remove-year" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="RemoveAsync" disabled="@Busy">@(_confirmRemove ? L["Press again to remove"] : L["Remove the year {0}", year.Code])</button>
+    </div>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class NewYear
+  {
+    public string Code { get; set; } = "";
+    public DateOnly Start { get; set; }
+    public int Months { get; set; } = 12;
+  }
+
+  private sealed class Reopening
+  {
+    public int Number { get; init; }
+    public string Reason { get; set; } = "";
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private List<FiscalYearDto> _years = [];
+  private string _code = "";
+  private NewYear? _new;
+  private Reopening? _reopen;
+  private readonly Dictionary<string, string> _prefixes = [];
+  private bool _confirmRemove;
+  private bool _loaded;
+
+  private FiscalYearDto? Year => _years.FirstOrDefault(y => y.Code == _code);
+
+  private static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+  private string Prefix(NumberingDto n) => _prefixes.GetValueOrDefault(n.DocumentType, n.Prefix);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      // MasterData's own list, read as JSON: this module does not reference that module's client.
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi)
+        .GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+    });
+    _company = _companies.FirstOrDefault()?.Code ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length > 0)
+      await RunAsync(async () => _years = [.. await Api.ListFiscalYearsAsync(_company)]);
+    // The year holding today, else the latest.
+    if (Year is null)
+    {
+      var today = DateOnly.FromDateTime(DateTime.Today);
+      _code = (_years.FirstOrDefault(y => y.StartDate <= today && today <= y.EndDate) ?? _years.LastOrDefault())?.Code ?? "";
+    }
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private void Reset() => (_reopen, _confirmRemove) = (null, ResetPrefixes());
+
+  private bool ResetPrefixes()
+  {
+    _prefixes.Clear();
+    return false;
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_years, _code, _new) = ([], "", null);
+    Reset();
+    await LoadAsync();
+  }
+
+  private void ChooseYear(ChangeEventArgs e)
+  {
+    _code = e.Value?.ToString() ?? "";
+    Reset();
+  }
+
+  /// <summary>Suggests the year that follows the latest one.</summary>
+  private void OpenNew()
+  {
+    var start = _years.LastOrDefault()?.EndDate.AddDays(1) ?? new DateOnly(DateTime.Today.Year, 1, 1);
+    _new = new NewYear { Start = start, Code = start.AddMonths(11).Year.ToString(CultureInfo.InvariantCulture) };
+  }
+
+  private Task CreateAsync()
+  {
+    if (_new is not { } n) return Task.CompletedTask;
+    return RunAsync(async () =>
+    {
+      var made = await Api.CreateFiscalYearAsync(_company, new NewFiscalYear { Code = n.Code, StartDate = n.Start, Months = n.Months });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      (_new, _code) = (null, made.Code);
+      Reset();
+    }, then: LoadAsync);
+  }
+
+  private Task ChangeAsync(PeriodDto period, PeriodStatus status)
+  {
+    // Reopening a closed period asks why first.
+    if (period.Status == PeriodStatus.Closed)
+    {
+      _reopen = new Reopening { Number = period.Number };
+      return Task.CompletedTask;
+    }
+    return SetStatusAsync(period.Number, status, null);
+  }
+
+  private Task ReopenAsync() => _reopen is { } r ? SetStatusAsync(r.Number, PeriodStatus.Open, r.Reason) : Task.CompletedTask;
+
+  private Task SetStatusAsync(int number, PeriodStatus status, string? reason)
+  {
+    if (Year is not { } year) return Task.CompletedTask;
+    return RunAsync(async () =>
+    {
+      await Api.SetPeriodStatusAsync(_company, year.Code, number, new PeriodStatusChange { Version = year.Version, Status = status, Reason = reason });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _reopen = null;
+    }, then: LoadAsync);
+  }
+
+  private Task SavePrefixAsync(NumberingDto numbering)
+  {
+    if (Year is not { } year) return Task.CompletedTask;
+    return RunAsync(async () =>
+    {
+      await Api.SetNumberPrefixAsync(_company, year.Code, numbering.DocumentType,
+        new PrefixChange { Version = year.Version, Prefix = Prefix(numbering) });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      ResetPrefixes();
+    }, then: LoadAsync);
+  }
+
+  private async Task RemoveAsync()
+  {
+    if (Year is not { } year) return;
+    if (!_confirmRemove) { _confirmRemove = true; return; }
+    await RunAsync(async () =>
+    {
+      await Api.DeleteFiscalYearAsync(_company, year.Code, year.Version);
+      await MudTail.ToastAsync(L["Removed."], "success");
+      _code = "";
+      Reset();
+    }, then: LoadAsync);
+  }
+}

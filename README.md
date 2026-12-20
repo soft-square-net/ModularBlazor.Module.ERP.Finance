@@ -23,7 +23,8 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
 ```
 
 The module's id, route prefix and database schema are `erp-finance`; its permissions are `erp-finance.accounts.read` and
-`erp-finance.accounts.write`.
+`erp-finance.accounts.write`, `erp-finance.periods.read`, `erp-finance.periods.write` and `erp-finance.periods.close`
+(never held while acting as another user).
 
 ## The chart of accounts
 
@@ -56,6 +57,25 @@ Code,Name (English),Name (Arabic),Parent,Type,Group
 
 The type may be left out under a parent, and an account that others name as their parent is a group. Accounts already
 in the chart are left as they are. A file with any problem imports nothing.
+
+## Fiscal years, periods and numbers
+
+A fiscal year starts on the first day of a month and has 1 to 18 monthly periods. Years of a company never overlap. A
+period is **open**, **soft closed** (accountants only) or **closed**; reopening a closed one needs a reason. A year can
+be removed while all its periods are open and nothing was numbered in it.
+
+Documents get numbers such as `JV-2027-000001`: a prefix, the year's code and a counter that starts at 1 each year.
+`IDocumentNumbers.NextAsync` takes a number inside the transaction that saves the document, so there are no gaps.
+Nothing calls it yet: journal entries, which will, are the next slice. The checks before a period closes come later too.
+
+| Route (under `/api/erp-finance`) | Permission |
+| --- | --- |
+| `GET /fiscal-years/{company}` | `erp-finance.periods.read` |
+| `POST /fiscal-years/{company}`, `DELETE /fiscal-years/{company}/{code}` | `erp-finance.periods.write` |
+| `PUT /fiscal-years/{company}/{code}/numbering/{documentType}` `{ version, prefix }` | `erp-finance.periods.write` |
+| `PUT /fiscal-years/{company}/{code}/periods/{number}` `{ version, status, reason }` | `erp-finance.periods.close` |
+
+Each new period and each status change publishes `erp-finance.period-changed.v1`.
 
 ## MasterData
 
@@ -131,7 +151,7 @@ under `/api/erp-finance`.
 
 The client parts are two assemblies, uploaded on the client's Client Modules page (`/client-modules`), the API client
 first: `ModularBlazor.Module.ERP.Finance.Client.dll` (hidden; other client modules may depend on it) and
-`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart screen). The playground builds all three for you: `playground/out/erp-finance.zip`
+`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart and period screens). The playground builds all three for you: `playground/out/erp-finance.zip`
 and `playground/out/client/`.
 
 ## Developing
@@ -176,7 +196,7 @@ The swap needs a Platform checkout with the dev reload (ModularBlazor.Platform 1
 
 In Development the platform seeds the tenants `acme` and `globex`. The playground grants the module's permissions in
 `acme` to the dev accounts through `Access:DevGrants`: `acme-admin@modular.local` gets `erp-finance.*`,
-`editor@modular.local` gets `erp-finance.accounts.read`. Their passwords are in the platform's
+`editor@modular.local` gets `erp-finance.accounts.read` and `erp-finance.periods.read`. Their passwords are in the platform's
 `WebApi.Identity.Server/appsettings.Development.json`. Sign in on http://localhost:5070 as `acme-admin@modular.local`
 and open **Finance** for the chart of accounts; the API is browsable at http://localhost:5080/scalar.
 

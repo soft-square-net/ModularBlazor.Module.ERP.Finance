@@ -32,7 +32,7 @@
       "generateOptionalPropertiesAsNullable": true,
       "generateNativeRecords": false,
       "classStyle": "Poco",
-      "dateType": "System.DateTimeOffset",
+      "dateType": "System.DateOnly",
       "dateTimeType": "System.DateTimeOffset",
       "arrayType": "System.Collections.Generic.IReadOnlyList",
       "arrayInstanceType": "System.Collections.Generic.List",

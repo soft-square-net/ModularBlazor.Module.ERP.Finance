@@ -7,5 +7,7 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: ClientModule(Name = "Finance", Layout = "default", RoutePrefixes = new[] { "erp-finance" },
     Dependencies = new[] { "ModularBlazor.Module.ERP.Finance.Client" }, Styles = new[] { "erp-finance.css" })]
 
-// Its entry in the main menu. The title is English; i18n/ar.json translates it.
-[assembly: MenuLink("erp-finance", "Finance", "erp-finance", Icon = "notebook-pen", Order = 51)]
+// Its group in the main menu. The title is English; i18n/ar.json translates it.
+[assembly: MenuGroup("finance", "Finance", Icon = "notebook-pen", Order = 51)]
+[assembly: MenuLink("erp-finance", "Chart of accounts", "erp-finance", Parent = "finance", Order = 1)]
+[assembly: MenuLink("erp-finance-periods", "Fiscal periods", "erp-finance/periods", Parent = "finance", Order = 2)]
