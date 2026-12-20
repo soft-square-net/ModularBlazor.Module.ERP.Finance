@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Integration tests of Infrastructure: the migrations, mappings and specifications on PostgreSQL in a container
+       (needs Docker), through the platform's repositories. -->
+
+  <ItemGroup>
+    <!-- The host-shared data layer (EF Core, the platform repositories), which the module compiles against only. -->
+    <PackageReference Include="soft.square.net.WebApi.Data" Version="$(ModularBlazorPlatformVersion)" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ModularBlazor.Module.ERP.Finance.Infrastructure\ModularBlazor.Module.ERP.Finance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\ModularBlazor.Module.ERP.Finance.UseCases\ModularBlazor.Module.ERP.Finance.UseCases.csproj" />
+  </ItemGroup>
+
+</Project>

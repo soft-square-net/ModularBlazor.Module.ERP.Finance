@@ -1,0 +1,38 @@
+/* ModularBlazor.Module.ERP.Finance.Admin: layout around MudTail's components. Colours come from the --mud-palette-* tokens of UI.MudTail.
+   Right-to-left ready: logical properties only (block/inline, start/end), never left/right, so Arabic mirrors by itself. */
+.fn-page { padding-block: 8px 32px; }
+.fn-header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-block-end: 16px; }
+.fn-header h1 { margin-block: 0 4px; margin-inline: 0; }
+.fn-header p { max-inline-size: 72ch; margin: 0; }
+.fn-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.fn-inline { margin: 0; min-inline-size: 220px; }
+.fn-muted { color: var(--mud-palette-text-secondary); }
+.fn-error { color: var(--mud-palette-error); }
+.fn-card { padding: 20px; margin-block-end: 16px; border-radius: var(--mud-default-borderradius, 8px); }
+.fn-card h2 { margin-block: 0 12px; margin-inline: 0; }
+.fn-form { display: grid; gap: 4px; }
+.fn-body { min-block-size: 8em; resize: block; font: inherit; }
+.fn-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+.fn-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; margin-block-start: 12px; }
+
+/* The studio pane (Panels/StudioPanel.razor). */
+.fn-panel { display: grid; gap: 8px; padding: 12px; font-size: 0.875rem; }
+.fn-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.fn-panel dt { color: var(--mud-palette-text-secondary); }
+.fn-panel dd { margin: 0; overflow-wrap: anywhere; }
+.fn-panel ul { margin: 0; padding-inline-start: 1.25em; }
+.fn-warning { color: var(--mud-palette-warning); }
+
+.fn-field { display: flex; flex-direction: column; gap: 4px; }
+.fn-field .mud-input-slot { border-block-end: 1px solid var(--mud-palette-lines-inputs); padding-block: 6px; }
+.fn-check { flex-direction: row; align-items: center; gap: 8px; }
+
+.fn-tree { max-inline-size: 48rem; }
+.fn-problems { margin: 0; padding-inline-start: 1.25rem; }
+.fn-body { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .fn-body-editing { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
+  .fn-body-editing .fn-editor { grid-column: 2; grid-row: 1 / span 3; position: sticky; inset-block-start: 1rem; max-block-size: calc(100vh - 6rem); overflow: auto; }
+  .fn-body-editing > :not(.fn-editor) { grid-column: 1; }
+}
+.fn-tree { max-inline-size: none; }

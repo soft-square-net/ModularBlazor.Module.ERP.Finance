@@ -1,0 +1,353 @@
+@page "/erp-finance"
+@inherits FinancePageBase
+@implements IAsyncDisposable
+@using System.Net.Http.Json
+@using System.Text.Json
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
+
+@* A company's chart of accounts: the tree, a form for one account, starter charts and the import of a file. *@
+
+<PageHeader Title="@L["Chart of accounts"]" />
+
+<div class="mud-container fn-page">
+  <header class="fn-header">
+    <label class="fn-field">@L["Company"]
+      <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    @if (_company.Length > 0)
+    {
+      <div class="fn-actions">
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick='() => TreeAsync("expandAll")'>@L["Expand all"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick='() => TreeAsync("collapseAll")'>@L["Collapse all"]</button>
+        <button type="button" id="fn-open-import" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="OpenImport" disabled="@Busy">@L["Import"]</button>
+        <button type="button" id="fn-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => OpenCreate(null)" disabled="@Busy">@L["New account"]</button>
+      </div>
+    }
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded && _companies.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+  }
+
+  <div class="@(_form is null && _import is null ? "fn-body" : "fn-body fn-body-editing")">
+  @if (_form is not null)
+  {
+    <section class="mud-paper mud-elevation-2 fn-card fn-editor">
+      <h2 class="mud-typography mud-typography-h6">@(_form.Version is null ? L["New account"] : L["Account {0}", _form.Code])</h2>
+      <form class="fn-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @if (_form.Version is null)
+        {
+          <label class="fn-field">@L["Code"]<input id="fn-code" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="_form.Code" /></label>
+        }
+        <label class="fn-field">@L["Name in English"]<input id="fn-name-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="_form.NameEn" /></label>
+        <label class="fn-field">@L["Name in Arabic"]<input id="fn-name-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="_form.NameAr" /></label>
+        <label class="fn-field">@L["Under"]
+          <select id="fn-parent" class="mud-input-slot" @bind="_form.Parent">
+            <option value="">@L["(top level)"]</option>
+            @foreach (var g in _accounts.Where(a => a.IsGroup && a.Code != _form.Code))
+            {
+              <option value="@g.Code">@($"{g.Code} - {Name(g.NameEn, g.NameAr)}")</option>
+            }
+          </select>
+        </label>
+        @if (_form.Version is null && _form.Parent.Length == 0)
+        {
+          <label class="fn-field">@L["Type"]
+            <select id="fn-type" class="mud-input-slot" @bind="_form.Type">
+              @foreach (var type in Enum.GetValues<AccountType>())
+              {
+                <option value="@type">@L[type.ToString()]</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="fn-field fn-check"><input id="fn-group" type="checkbox" @bind="_form.IsGroup" /> @L["Group (holds other accounts, takes no entries)"]</label>
+        @if (_form.Version is not null)
+        {
+          <label class="fn-field fn-check"><input id="fn-active" type="checkbox" @bind="_form.IsActive" /> @L["Active"]</label>
+        }
+        <div class="fn-row-actions">
+          <button type="submit" id="fn-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          @if (_form.Version is not null)
+          {
+            @if (_form.IsGroup)
+            {
+              <button type="button" id="fn-add-under" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => OpenCreate(_form.Code)">@L["Add under it"]</button>
+            }
+            <button type="button" id="fn-remove" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="RemoveAsync" disabled="@Busy">@(_confirmRemove ? L["Press again to remove"] : L["Remove"])</button>
+          }
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (_import is not null)
+  {
+    <section class="mud-paper mud-elevation-2 fn-card fn-editor">
+      <h2 class="mud-typography mud-typography-h6">@L["Import accounts"]</h2>
+      <p class="mud-typography mud-typography-body2">@L["An Excel (.xlsx) or CSV file. The first row names the columns: Code, Name (English), Name (Arabic), Parent, Type, Group. Accounts already in the chart are left as they are."]</p>
+      <InputFile id="fn-file" accept=".xlsx,.csv" OnChange="CheckFileAsync" />
+      @if (_import.Result is { } result)
+      {
+        <p class="mud-typography mud-typography-body1">@L["{0} accounts to add, {1} already in the chart.", result.Added, result.Skipped.Count]</p>
+        @if (result.Problems.Count > 0)
+        {
+          <p class="mud-typography mud-typography-body2 fn-error" role="alert">@L["Nothing can be imported until the file is corrected."]</p>
+          <ul class="fn-problems">
+            @foreach (var p in result.Problems.Take(50))
+            {
+              <li>@L["Row {0}: {1}", p.Row, p.Message]</li>
+            }
+          </ul>
+        }
+      }
+      <div class="fn-row-actions">
+        <button type="button" id="fn-import" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ImportAsync"
+                disabled="@(Busy || _import.Result is not { Added: > 0, Problems.Count: 0 })">@L["Import"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _import = null">@L["Cancel"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_loaded && _company.Length > 0 && _accounts.Count == 0 && Error is null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <p class="mud-typography mud-typography-body1">@L["This company has no accounts yet. Start from a chart, or import your own. Ask your accountant to review it before use."]</p>
+      <div class="fn-row-actions">
+        <button type="button" id="fn-starter-services" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick='() => StarterAsync("services")' disabled="@Busy">@L["Services company chart"]</button>
+        <button type="button" id="fn-starter-trading" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick='() => StarterAsync("trading")' disabled="@Busy">@L["Trading company chart"]</button>
+      </div>
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 fn-card" hidden="@(_accounts.Count == 0)">
+    <div @ref="_treeHost" class="fn-tree"></div>
+  </section>
+  </div>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class AccountForm
+  {
+    public int? Version { get; init; }
+    public string Code { get; set; } = "";
+    public string NameEn { get; set; } = "";
+    public string NameAr { get; set; } = "";
+    public string Parent { get; set; } = "";
+    public AccountType Type { get; set; } = AccountType.Asset;
+    public bool IsGroup { get; set; }
+    public bool IsActive { get; set; } = true;
+  }
+
+  private sealed class ImportForm
+  {
+    public byte[] Content { get; set; } = [];
+    public ImportResult? Result { get; set; }
+  }
+
+  private const int MaxFileBytes = 2 * 1024 * 1024;
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private List<AccountDto> _accounts = [];
+  private AccountForm? _form;
+  private ImportForm? _import;
+  private bool _confirmRemove;
+  private bool _loaded;
+
+  private ElementReference _treeHost;
+  private IJSObjectReference? _tree;
+  private DotNetObjectReference<ChartOfAccounts>? _self;
+  private readonly HashSet<string> _closed = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      // MasterData's own list, read as JSON: this module does not reference that module's client.
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi)
+        .GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+    });
+    _company = _companies.FirstOrDefault()?.Code ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length > 0)
+      await RunAsync(async () => _accounts = [.. await Api.ListAccountsAsync(_company)]);
+    _loaded = true;
+    StateHasChanged();
+    await ShowTreeAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_form, _import, _accounts) = (null, null, []);
+    _closed.Clear();
+    await LoadAsync();
+  }
+
+  private List<object> Nodes(string? parent) =>
+  [
+    .. _accounts.Where(a => a.ParentCode == parent).Select(a => (object)new
+    {
+      id = a.Code,
+      label = $"{a.Code}  {Name(a.NameEn, a.NameAr)}",
+      badge = a.IsActive ? null : L["Inactive"].Value,
+      expanded = !_closed.Contains(a.Code),
+      children = a.IsGroup ? Nodes(a.Code) : null,
+    })
+  ];
+
+  private async Task ShowTreeAsync()
+  {
+    var nodes = Nodes(null);
+    if (_tree is not null)
+    {
+      await _tree.InvokeVoidAsync("setData", nodes);
+      return;
+    }
+    if (nodes.Count == 0 || await MudTail.GetAsync() is not { } runtime) return;
+    _self ??= DotNetObjectReference.Create(this);
+    _tree = await runtime.InvokeAsync<IJSObjectReference>("create", "tree", _treeHost,
+      new Dictionary<string, object?> { ["nodes"] = nodes, ["dragMode"] = "none", ["orderButtons"] = false }, _self);
+  }
+
+  [JSInvokable]
+  public void OnMudEvent(string name, JsonElement payload)
+  {
+    if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("id", out var id) || id.GetString() is not { } code) return;
+    if (name == "select") OpenEdit(code);
+    else if (name == "toggle")
+    {
+      if (payload.GetProperty("expanded").GetBoolean()) _closed.Remove(code); else _closed.Add(code);
+      return;
+    }
+    StateHasChanged();
+  }
+
+  private async Task TreeAsync(string method)
+  {
+    if (_tree is null) return;
+    _closed.Clear();
+    if (method == "collapseAll") _closed.UnionWith(_accounts.Where(a => a.IsGroup).Select(a => a.Code));
+    await _tree.InvokeVoidAsync(method);
+  }
+
+  private void OpenCreate(string? parent)
+  {
+    (_import, _confirmRemove) = (null, false);
+    _form = new AccountForm { Parent = parent ?? "" };
+  }
+
+  private void OpenEdit(string code)
+  {
+    if (_accounts.FirstOrDefault(a => a.Code == code) is not { } a) return;
+    (_import, _confirmRemove) = (null, false);
+    _form = new AccountForm
+    {
+      Version = a.Version, Code = a.Code, NameEn = a.NameEn, NameAr = a.NameAr, Parent = a.ParentCode ?? "",
+      Type = a.Type, IsGroup = a.IsGroup, IsActive = a.IsActive
+    };
+  }
+
+  private void OpenImport() => (_form, _import) = (null, new ImportForm());
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var parent = f.Parent.Length == 0 ? null : f.Parent;
+    await RunAsync(async () =>
+    {
+      if (f.Version is int version)
+        await Api.UpdateAccountAsync(_company, f.Code, new AccountEdit
+        {
+          Version = version, NameEn = f.NameEn, NameAr = f.NameAr, ParentCode = parent, IsGroup = f.IsGroup, IsActive = f.IsActive
+        });
+      else
+        await Api.CreateAccountAsync(_company, new NewAccount
+        {
+          Code = f.Code, NameEn = f.NameEn, NameAr = f.NameAr, ParentCode = parent, IsGroup = f.IsGroup,
+          Type = parent is null ? f.Type : null
+        });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    }, then: LoadAsync);
+  }
+
+  private async Task RemoveAsync()
+  {
+    if (_form is not { Version: int version } f) return;
+    if (!_confirmRemove) { _confirmRemove = true; return; }
+    await RunAsync(async () =>
+    {
+      await Api.DeleteAccountAsync(_company, f.Code, version);
+      await MudTail.ToastAsync(L["Removed."], "success");
+      _form = null;
+    }, then: LoadAsync);
+  }
+
+  private Task StarterAsync(string chart) => RunAsync(async () =>
+  {
+    var added = await Api.AddStarterChartAsync(_company, new StarterRequest { Chart = chart });
+    await MudTail.ToastAsync(L["{0} accounts added.", added], "success");
+  }, then: LoadAsync);
+
+  private async Task CheckFileAsync(InputFileChangeEventArgs e)
+  {
+    if (_import is not { } import) return;
+    import.Result = null;
+    await RunAsync(async () =>
+    {
+      if (e.File.Size > MaxFileBytes) throw new InvalidOperationException(L["The file is larger than 2 MB."]);
+      using var buffer = new MemoryStream();
+      await using (var stream = e.File.OpenReadStream(MaxFileBytes)) await stream.CopyToAsync(buffer);
+      import.Content = buffer.ToArray();
+      import.Result = await Api.ImportChartAsync(_company, new ImportRequest { Content = import.Content, Preview = true });
+    });
+  }
+
+  private async Task ImportAsync()
+  {
+    if (_import is not { } import) return;
+    await RunAsync(async () =>
+    {
+      var result = await Api.ImportChartAsync(_company, new ImportRequest { Content = import.Content, Preview = false });
+      if (!result.Saved) { import.Result = result; return; }
+      await MudTail.ToastAsync(L["{0} accounts added.", result.Added], "success");
+      _import = null;
+    }, then: LoadAsync);
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    try
+    {
+      if (_tree is not null)
+      {
+        await _tree.InvokeVoidAsync("dispose");
+        await _tree.DisposeAsync();
+      }
+    }
+    catch (JSDisconnectedException) { }
+    _self?.Dispose();
+  }
+}

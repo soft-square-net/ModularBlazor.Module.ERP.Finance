@@ -1,0 +1,20 @@
+namespace ModularBlazor.Module.ERP.Finance.UseCases;
+
+/// <summary>
+/// The module's integration events. Never change a published version's data: add a <c>v2</c> next to it.
+/// </summary>
+public static class FinanceEvents
+{
+    public const string AccountChanged = "erp-finance.account-changed.v1";
+
+    /// <summary>MasterData's companies, to keep this module's copy.</summary>
+    public const string CompanyChanged = "erp-masterdata.company-changed.v1";
+
+    /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
+    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged];
+}
+
+/// <summary><see cref="Removed"/>: the company's chart no longer has the account.</summary>
+public sealed record AccountChanged(
+    string CompanyCode, string Code, string NameEn, string NameAr, string Type, string? ParentCode, bool IsGroup,
+    bool IsActive, bool Removed, int Version);

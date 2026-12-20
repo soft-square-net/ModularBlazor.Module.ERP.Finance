@@ -1,0 +1,31 @@
+namespace ModularBlazor.Module.ERP.Finance.Core;
+
+/// <summary>The checks the aggregates share.</summary>
+public static class Rules
+{
+    public const int NameMaxLength = 200;
+    public const int CompanyCodeMaxLength = 20;
+    public const int AccountCodeMaxLength = 20;
+
+    /// <summary>An account code: English digits, letters, dots or hyphens, upper case.</summary>
+    public static string AccountCode(string? code)
+    {
+        var text = code?.Trim().ToUpperInvariant() ?? "";
+        return text.Length > 0 && text.Length <= AccountCodeMaxLength && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.')
+            ? text
+            : throw new DomainException($"'{code}' is not an account code: 1 to {AccountCodeMaxLength} English digits, letters, dots or hyphens.");
+    }
+
+    /// <summary>The English and Arabic names; one of them may be left out and takes the other.</summary>
+    public static (string En, string Ar) Names(string? nameEn, string? nameAr)
+    {
+        var en = nameEn?.Trim() ?? "";
+        var ar = nameAr?.Trim() ?? "";
+        if (en.Length == 0) en = ar;
+        if (ar.Length == 0) ar = en;
+        if (en.Length == 0) throw new DomainException("A name is needed, in English or Arabic.");
+        if (en.Length > NameMaxLength || ar.Length > NameMaxLength)
+            throw new DomainException($"A name is at most {NameMaxLength} characters.");
+        return (en, ar);
+    }
+}

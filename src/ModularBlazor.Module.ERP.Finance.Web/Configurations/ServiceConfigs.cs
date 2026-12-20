@@ -1,0 +1,24 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.WebApi.Contracts.Messaging;
+using ModularBlazor.Module.ERP.Finance.Infrastructure;
+using ModularBlazor.Module.ERP.Finance.UseCases;
+using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
+
+namespace ModularBlazor.Module.ERP.Finance.Web.Configurations;
+
+public static class ServiceConfigs
+{
+    public static IServiceCollection AddServiceConfigs(this IServiceCollection services, IConfiguration settings)
+    {
+        services.Configure<FinanceOptions>(settings.GetSection("Finance"));
+        services.AddInfrastructureServices();
+        services.AddScoped<CompanyDirectory>();
+
+        // Integration event handlers, by pattern; the same patterns are the manifest's Subscriptions.
+        services.AddIntegrationHandler<CompanyChangedHandler>(FinanceEvents.CompanyChanged);
+
+        services.AddMediatorSourceGen();
+        return services;
+    }
+}
