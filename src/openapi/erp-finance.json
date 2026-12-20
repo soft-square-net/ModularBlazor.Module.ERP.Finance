@@ -795,6 +795,276 @@
         }
       }
     },
+    "/api/erp-finance/reports/{company}/trial-balance": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetTrialBalance",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "costCentre",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialBalanceDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/reports/{company}/trial-balance/export": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ExportTrialBalance",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "costCentre",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/reports/{company}/ledger/{account}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetLedger",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "costCentre",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/reports/{company}/ledger/{account}/export": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ExportLedger",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "costCentre",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/posting-rules/{company}": {
       "get": {
         "tags": [
@@ -1264,6 +1534,22 @@
           }
         }
       },
+      "ExportDto": {
+        "required": [
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "FiscalYearDto": {
         "required": [
           "code",
@@ -1382,6 +1668,114 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "LedgerDto": {
+        "required": [
+          "account",
+          "nameEn",
+          "nameAr",
+          "from",
+          "to",
+          "opening",
+          "debit",
+          "credit",
+          "closing",
+          "count",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "opening": {
+            "type": "number",
+            "format": "double"
+          },
+          "debit": {
+            "type": "number",
+            "format": "double"
+          },
+          "credit": {
+            "type": "number",
+            "format": "double"
+          },
+          "closing": {
+            "type": "number",
+            "format": "double"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerRow"
+            }
+          }
+        }
+      },
+      "LedgerRow": {
+        "required": [
+          "date",
+          "entryId",
+          "number",
+          "description",
+          "costCentre",
+          "debit",
+          "credit",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "entryId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "number": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "costCentre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "debit": {
+            "type": "number",
+            "format": "double"
+          },
+          "credit": {
+            "type": "number",
+            "format": "double"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -1798,6 +2192,117 @@
         "properties": {
           "chart": {
             "type": "string"
+          }
+        }
+      },
+      "TrialBalanceDto": {
+        "required": [
+          "from",
+          "to",
+          "rows",
+          "totals",
+          "costCentres"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialBalanceRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TrialBalanceTotals"
+          },
+          "costCentres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TrialBalanceRow": {
+        "required": [
+          "account",
+          "nameEn",
+          "nameAr",
+          "opening",
+          "debit",
+          "credit",
+          "closing"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "opening": {
+            "type": "number",
+            "format": "double"
+          },
+          "debit": {
+            "type": "number",
+            "format": "double"
+          },
+          "credit": {
+            "type": "number",
+            "format": "double"
+          },
+          "closing": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TrialBalanceTotals": {
+        "required": [
+          "openingDebit",
+          "openingCredit",
+          "debit",
+          "credit",
+          "closingDebit",
+          "closingCredit"
+        ],
+        "type": "object",
+        "properties": {
+          "openingDebit": {
+            "type": "number",
+            "format": "double"
+          },
+          "openingCredit": {
+            "type": "number",
+            "format": "double"
+          },
+          "debit": {
+            "type": "number",
+            "format": "double"
+          },
+          "credit": {
+            "type": "number",
+            "format": "double"
+          },
+          "closingDebit": {
+            "type": "number",
+            "format": "double"
+          },
+          "closingCredit": {
+            "type": "number",
+            "format": "double"
           }
         }
       }

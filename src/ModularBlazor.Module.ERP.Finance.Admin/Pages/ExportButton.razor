@@ -1,0 +1,30 @@
+@inherits FinancePageBase
+
+@* Asks the server for the workbook, then offers it as a link: saving a file needs no script this way. *@
+
+<div class="fn-export">
+  <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium fn-export-button" @onclick="ExportAsync" disabled="@Busy">@L["Export to Excel"]</button>
+  @if (_file is not null)
+  {
+    <a class="mud-button-root mud-button-filled mud-button-primary mud-button-medium fn-download" download="@_file.FileName"
+       href="@($"data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,{Convert.ToBase64String(_file.Content)}")">@L["Download {0}", _file.FileName]</a>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public Func<FinanceClient, bool, Task<ExportDto>> Export { get; set; } = default!;
+
+  /// <summary>What the file is of: another value drops the old link.</summary>
+  [Parameter, EditorRequired] public object? About { get; set; }
+
+  private ExportDto? _file;
+  private object? _about;
+
+  protected override void OnParametersSet()
+  {
+    if (!Equals(_about, About)) (_about, _file) = (About, null);
+  }
+
+  private Task ExportAsync() => RunAsync(async () =>
+    _file = await Export(Api, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar"));
+}

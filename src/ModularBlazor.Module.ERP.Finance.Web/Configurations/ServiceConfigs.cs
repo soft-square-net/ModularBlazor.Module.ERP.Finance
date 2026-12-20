@@ -6,6 +6,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ModularBlazor.Module.ERP.Finance.Web.Configurations;
@@ -18,6 +19,7 @@ public static class ServiceConfigs
         services.AddInfrastructureServices();
         services.AddScoped<CompanyDirectory>();
         services.AddScoped<Poster>();
+        services.AddScoped<Reports>();
         services.AddScoped<RequestProcessor>();
         services.TryAddSingleton(TimeProvider.System);
 

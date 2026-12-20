@@ -1,0 +1,149 @@
+@inherits FinancePageBase
+@using System.Net.Http.Json
+
+@* Company, fiscal period or dates, and cost centre of a report. Tells the page what was chosen, first once loaded. *@
+
+<header class="fn-header">
+  <label class="fn-field">@L["Company"]
+    <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync">
+      @foreach (var c in _companies)
+      {
+        <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+      }
+    </select>
+  </label>
+  <label class="fn-field">@L["Period"]
+    <select id="fn-period" class="mud-input-slot" value="@_period" @onchange="ChoosePeriodAsync">
+      <option value="">@L["Chosen dates"]</option>
+      @foreach (var y in _years)
+      {
+        <option value="@y.Code">@L["Year {0}", y.Code]</option>
+        @foreach (var p in y.Periods.OrderBy(p => p.Number))
+        {
+          <option value="@($"{y.Code}/{p.Number}")">@L["Year {0}, period {1}", y.Code, p.Number]</option>
+        }
+      }
+    </select>
+  </label>
+  <label class="fn-field">@L["From"]<input id="fn-from" type="date" class="mud-input-slot" value="@ReportSelection.Iso(_from)" @onchange="ChooseFromAsync" /></label>
+  <label class="fn-field">@L["To"]<input id="fn-to" type="date" class="mud-input-slot" value="@ReportSelection.Iso(_to)" @onchange="ChooseToAsync" /></label>
+  @if (CostCentres.Count > 0 || _costCentre.Length > 0)
+  {
+    <label class="fn-field">@L["Cost centre"]
+      <select id="fn-cost-centre" class="mud-input-slot" value="@_costCentre" @onchange="ChooseCostCentreAsync">
+        <option value="">@L["All"]</option>
+        @foreach (var c in CostCentres)
+        {
+          <option value="@c">@c</option>
+        }
+      </select>
+    </label>
+  }
+</header>
+
+@if (Error is not null)
+{
+  <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+}
+
+@if (_loaded && _companies.Count == 0)
+{
+  <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+}
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  /// <summary>What the address asks for, when the page was opened from another report.</summary>
+  [Parameter] public string? InitialCompany { get; set; }
+  [Parameter] public string? InitialFrom { get; set; }
+  [Parameter] public string? InitialTo { get; set; }
+  [Parameter] public string? InitialCostCentre { get; set; }
+
+  [Parameter] public IReadOnlyCollection<string> CostCentres { get; set; } = [];
+  [Parameter, EditorRequired] public EventCallback<ReportSelection> OnChanged { get; set; }
+
+  private List<Company> _companies = [];
+  private List<FiscalYearDto> _years = [];
+  private string _company = "";
+  private string _period = "";
+  private string _costCentre = "";
+  private DateOnly _from;
+  private DateOnly _to;
+  private bool _loaded;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      // MasterData's own list, read as JSON: this module does not reference that module's client.
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi)
+        .GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+    });
+    _company = _companies.FirstOrDefault(c => c.Code == InitialCompany)?.Code ?? _companies.FirstOrDefault()?.Code ?? "";
+    _costCentre = InitialCostCentre ?? "";
+    await LoadYearsAsync();
+    if (ReportSelection.Date(InitialFrom) is { } from && ReportSelection.Date(InitialTo) is { } to)
+      (_from, _to, _period) = (from, to, "");
+    _loaded = true;
+    await ChangedAsync();
+  }
+
+  /// <summary>The fiscal years, and as the range the current one: the year of today, else the latest.</summary>
+  private async Task LoadYearsAsync()
+  {
+    _years = [];
+    if (_company.Length > 0)
+      await RunAsync(async () => _years = [.. await Api.ListFiscalYearsAsync(_company)], toast: false);
+    Error = null; // without the years (no permission to read them) the dates can still be typed
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var year = _years.FirstOrDefault(y => y.StartDate <= today && y.EndDate >= today) ?? _years.LastOrDefault();
+    (_from, _to, _period) = year is null
+      ? (new DateOnly(today.Year, 1, 1), today, "")
+      : (year.StartDate, year.EndDate, year.Code);
+  }
+
+  private async Task ChangedAsync()
+  {
+    StateHasChanged();
+    if (_company.Length > 0) await OnChanged.InvokeAsync(new(_company, _from, _to, _costCentre.Length > 0 ? _costCentre : null));
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    (_company, _costCentre) = (e.Value?.ToString() ?? "", "");
+    await LoadYearsAsync();
+    await ChangedAsync();
+  }
+
+  private async Task ChoosePeriodAsync(ChangeEventArgs e)
+  {
+    _period = e.Value?.ToString() ?? "";
+    var parts = _period.Split('/');
+    if (_years.FirstOrDefault(y => y.Code == parts[0]) is not { } year) return;
+    if (parts.Length == 1) (_from, _to) = (year.StartDate, year.EndDate);
+    else if (year.Periods.FirstOrDefault(p => $"{p.Number}" == parts[1]) is { } period) (_from, _to) = (period.StartDate, period.EndDate);
+    await ChangedAsync();
+  }
+
+  private async Task ChooseFromAsync(ChangeEventArgs e)
+  {
+    if (ReportSelection.Date(e.Value?.ToString()) is not { } date) return;
+    (_from, _period) = (date, "");
+    await ChangedAsync();
+  }
+
+  private async Task ChooseToAsync(ChangeEventArgs e)
+  {
+    if (ReportSelection.Date(e.Value?.ToString()) is not { } date) return;
+    (_to, _period) = (date, "");
+    await ChangedAsync();
+  }
+
+  private Task ChooseCostCentreAsync(ChangeEventArgs e)
+  {
+    _costCentre = e.Value?.ToString() ?? "";
+    return ChangedAsync();
+  }
+}

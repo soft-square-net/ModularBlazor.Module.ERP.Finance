@@ -99,6 +99,20 @@ needs those columns first.
 Amounts are `decimal(19,4)`. NSwag writes them as `double`, so the client project changes them back to `decimal` after
 generating.
 
+## Trial balance and general ledger
+
+Both read posted entries only, for a company, a range of dates (chosen by fiscal period or typed) and optionally one
+cost centre. The **trial balance** shows each account's opening balance, debit and credit in the range and closing
+balance, with totals; an account leads to its **ledger**, which lists the lines with a running balance, 50 a page.
+Revenue and expense start each fiscal year at zero; what earlier years made and no closing entry has moved to equity
+shows as its own row, so the trial balance still balances. Both export to Excel, in the reader's language; a ledger
+export holds at most 50,000 lines.
+
+| Route (under `/api/erp-finance`) | Permission |
+| --- | --- |
+| `GET /reports/{company}/trial-balance?from&to&costCentre`, `.../export?arabic` | `erp-finance.journal.read` |
+| `GET /reports/{company}/ledger/{account}?from&to&costCentre&skip&take`, `.../export?arabic` | `erp-finance.journal.read` |
+
 ## Posting from other modules
 
 A module with something to book publishes `<module>.posting-requested.v1`. It sends **amounts by role**, never accounts
@@ -211,7 +225,7 @@ under `/api/erp-finance`.
 
 The client parts are two assemblies, uploaded on the client's Client Modules page (`/client-modules`), the API client
 first: `ModularBlazor.Module.ERP.Finance.Client.dll` (hidden; other client modules may depend on it) and
-`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart, journal, period and posting screens). The playground builds all three for you: `playground/out/erp-finance.zip`
+`ModularBlazor.Module.ERP.Finance.Admin.dll` (the chart, journal, period, posting and report screens). The playground builds all three for you: `playground/out/erp-finance.zip`
 and `playground/out/client/`.
 
 ## Developing

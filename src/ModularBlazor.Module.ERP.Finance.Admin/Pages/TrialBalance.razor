@@ -1,0 +1,110 @@
+@page "/erp-finance/trial-balance"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Trial balance"]" />
+
+<div class="mud-container fn-page">
+  <ReportFilters OnChanged="LoadAsync" CostCentres="_costCentres" />
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_report is not null && _selection is not null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      @if (_report.Rows.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body1">@L["Nothing is posted up to this date."]</p>
+      }
+      else
+      {
+        <ExportButton About="_selection" Export="ExportAsync" />
+        @if (_selection.CostCentre is not null)
+        {
+          <p class="mud-typography mud-typography-body2 fn-muted">@L["One cost centre's lines only, so debit and credit need not be equal."]</p>
+        }
+        <div class="fn-scroll">
+          <table class="fn-table">
+            <thead>
+              <tr>
+                <th rowspan="2">@L["Account"]</th><th colspan="2">@L["Opening"]</th><th colspan="2">@L["In the range"]</th><th colspan="2">@L["Closing"]</th>
+              </tr>
+              <tr>
+                @for (var i = 0; i < 3; i++)
+                {
+                  <th class="fn-num">@L["Debit"]</th><th class="fn-num">@L["Credit"]</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @foreach (var r in _report.Rows)
+              {
+                <tr data-account="@r.Account">
+                  <td>
+                    @if (r.Account.Length > 0)
+                    {
+                      <a class="mud-link" href="@LedgerHref(r.Account)">@($"{r.Account} - {Name(r.NameEn, r.NameAr)}")</a>
+                    }
+                    else
+                    {
+                      @Name(r.NameEn, r.NameAr)
+                    }
+                  </td>
+                  <td class="fn-num">@Side(r.Opening)</td><td class="fn-num">@Side(-r.Opening)</td>
+                  <td class="fn-num">@Side(r.Debit)</td><td class="fn-num">@Side(r.Credit)</td>
+                  <td class="fn-num">@Side(r.Closing)</td><td class="fn-num">@Side(-r.Closing)</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr class="fn-totals">
+                <th>@L["Total"]</th>
+                <td class="fn-num">@Money(_report.Totals.OpeningDebit)</td><td class="fn-num">@Money(_report.Totals.OpeningCredit)</td>
+                <td class="fn-num">@Money(_report.Totals.Debit)</td><td class="fn-num">@Money(_report.Totals.Credit)</td>
+                <td class="fn-num">@Money(_report.Totals.ClosingDebit)</td><td class="fn-num">@Money(_report.Totals.ClosingCredit)</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private TrialBalanceDto? _report;
+  private ReportSelection? _selection;
+  private List<string> _costCentres = [];
+
+  private static RenderFragment Money(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+
+  /// <summary>A balance shows in one column: nothing when it belongs to the other one, or is zero.</summary>
+  private static RenderFragment? Side(decimal value) => value > 0 ? Money(value) : null;
+
+  private string LedgerHref(string account) =>
+    $"erp-finance/ledger?company={Uri.EscapeDataString(_selection!.Company)}&account={Uri.EscapeDataString(account)}"
+    + $"&from={ReportSelection.Iso(_selection.From)}&to={ReportSelection.Iso(_selection.To)}"
+    + (_selection.CostCentre is { } c ? $"&costCentre={Uri.EscapeDataString(c)}" : "");
+
+  private async Task LoadAsync(ReportSelection selection)
+  {
+    (_selection, _report) = (selection, null);
+    await RunAsync(async () =>
+    {
+      var report = await Api.GetTrialBalanceAsync(selection.Company, selection.From, selection.To, selection.CostCentre);
+      if (selection != _selection) return; // a newer choice is on its way
+      (_report, _costCentres) = (report, [.. report.CostCentres]);
+    });
+  }
+
+  private Task<ExportDto> ExportAsync(FinanceClient api, bool arabic) =>
+    api.ExportTrialBalanceAsync(_selection!.Company, _selection.From, _selection.To, _selection.CostCentre, arabic);
+}

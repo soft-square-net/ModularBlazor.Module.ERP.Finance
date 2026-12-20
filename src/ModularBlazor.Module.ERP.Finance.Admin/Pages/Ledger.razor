@@ -1,0 +1,146 @@
+@page "/erp-finance/ledger"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["General ledger"]" />
+
+<div class="mud-container fn-page">
+  <ReportFilters OnChanged="ChangeAsync" InitialCompany="@CompanyQuery" InitialFrom="@FromQuery" InitialTo="@ToQuery"
+                 InitialCostCentre="@CostCentreQuery" CostCentres="_costCentres" />
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_selection is not null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <label class="fn-field">@L["Account"]
+        <select id="fn-account" class="mud-input-slot" value="@_account" @onchange="ChooseAccountAsync">
+          <option value="">@L["Choose an account"]</option>
+          @foreach (var a in _accounts.Where(a => !a.IsGroup))
+          {
+            <option value="@a.Code">@($"{a.Code} - {Name(a.NameEn, a.NameAr)}")</option>
+          }
+        </select>
+      </label>
+
+      @if (_ledger is not null)
+      {
+        <ExportButton About="(_selection, _account)" Export="ExportAsync" />
+        <div class="fn-scroll">
+          <table class="fn-table">
+            <thead>
+              <tr>
+                <th>@L["Date"]</th><th>@L["Number"]</th><th>@L["Description"]</th><th>@L["Cost centre"]</th>
+                <th class="fn-num">@L["Debit"]</th><th class="fn-num">@L["Credit"]</th><th class="fn-num">@L["Balance"]</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="fn-opening">
+                <td></td><td></td><td>@L["Opening balance"]</td><td></td><td></td><td></td><td class="fn-num">@Money(_ledger.Opening)</td>
+              </tr>
+              @foreach (var r in _ledger.Rows)
+              {
+                <tr data-entry="@r.EntryId">
+                  <td><bdi dir="ltr">@ReportSelection.Iso(r.Date)</bdi></td>
+                  <td><bdi dir="ltr">@r.Number</bdi></td>
+                  <td dir="auto">@r.Description</td>
+                  <td>@r.CostCentre</td>
+                  <td class="fn-num">@(r.Debit > 0 ? Money(r.Debit) : null)</td>
+                  <td class="fn-num">@(r.Credit > 0 ? Money(r.Credit) : null)</td>
+                  <td class="fn-num">@Money(r.Balance)</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr class="fn-totals">
+                <th colspan="4">@L["Total of the range and closing balance"]</th>
+                <td class="fn-num">@Money(_ledger.Debit)</td><td class="fn-num">@Money(_ledger.Credit)</td><td class="fn-num">@Money(_ledger.Closing)</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="mud-typography mud-typography-body2 fn-muted">@L["A positive balance is a debit balance."]</p>
+        @if (_ledger.Count > PageSize)
+        {
+          <div class="fn-pager">
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-previous" disabled="@(Busy || _skip == 0)" @onclick="() => TurnAsync(-PageSize)">@L["Previous"]</button>
+            <span>@L["{0} to {1} of {2}", _skip + 1, _skip + _ledger.Rows.Count, _ledger.Count]</span>
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-next" disabled="@(Busy || _skip + PageSize >= _ledger.Count)" @onclick="() => TurnAsync(PageSize)">@L["Next"]</button>
+          </div>
+        }
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 50;
+
+  [SupplyParameterFromQuery(Name = "company")] public string? CompanyQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "account")] public string? AccountQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "from")] public string? FromQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "to")] public string? ToQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "costCentre")] public string? CostCentreQuery { get; set; }
+
+  private ReportSelection? _selection;
+  private List<AccountDto> _accounts = [];
+  private List<string> _costCentres = [];
+  private string _account = "";
+  private LedgerDto? _ledger;
+  private int _skip;
+
+  private static RenderFragment Money(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+
+  private async Task ChangeAsync(ReportSelection selection)
+  {
+    var newCompany = _selection?.Company != selection.Company;
+    var first = _selection is null;
+    (_selection, _skip, _ledger) = (selection, 0, null);
+    if (newCompany)
+    {
+      _account = first ? AccountQuery ?? "" : "";
+      (_accounts, _costCentres) = ([], []);
+      await RunAsync(async () =>
+      {
+        _accounts = [.. await Api.ListAccountsAsync(selection.Company)];
+        // The cost centres in use come with the trial balance.
+        _costCentres = [.. (await Api.GetTrialBalanceAsync(selection.Company, selection.From, selection.To)).CostCentres];
+      });
+    }
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_selection is not { } selection || _account.Length == 0) return;
+    var (account, skip) = (_account, _skip);
+    await RunAsync(async () =>
+    {
+      var ledger = await Api.GetLedgerAsync(selection.Company, account, selection.From, selection.To, selection.CostCentre, skip, PageSize);
+      if (selection == _selection && account == _account && skip == _skip) _ledger = ledger;
+    });
+  }
+
+  private Task ChooseAccountAsync(ChangeEventArgs e)
+  {
+    (_account, _skip, _ledger) = (e.Value?.ToString() ?? "", 0, null);
+    return LoadAsync();
+  }
+
+  private Task TurnAsync(int by)
+  {
+    _skip = Math.Max(0, _skip + by);
+    return LoadAsync();
+  }
+
+  private Task<ExportDto> ExportAsync(FinanceClient api, bool arabic) =>
+    api.ExportLedgerAsync(_selection!.Company, _account, _selection.From, _selection.To, _selection.CostCentre, arabic);
+}

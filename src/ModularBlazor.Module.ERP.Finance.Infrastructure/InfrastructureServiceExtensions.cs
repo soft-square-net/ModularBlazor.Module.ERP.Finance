@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Http;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
 
@@ -25,6 +26,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ITransactions, Transactions>();
         services.AddScoped<IPostingPeriods, PostingPeriods>();
         services.AddScoped<IPostingStore, PostingStore>();
+        services.AddScoped<ILedgerData, LedgerData>();
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
         return services;
