@@ -2014,6 +2014,673 @@
         }
       }
     },
+    "/api/erp-finance/treasury/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListTreasury",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TreasuryKind"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TreasuryStatus"
+            }
+          },
+          {
+            "name": "party",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryPageDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_CreateTreasury",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TreasuryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/{company}/{id}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetTreasury",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_UpdateTreasury",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TreasuryEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_DeleteTreasury",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/{company}/{id}/approve": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ApproveTreasury",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/{company}/{id}/return-to-draft": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ReturnTreasuryToDraft",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/{company}/{id}/post": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_PostTreasury",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/{company}/lookups/open-items": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_TreasuryOpenItems",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TreasuryKind"
+            }
+          },
+          {
+            "name": "party",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exceptId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/lookups/withholding-codes": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_TreasuryWithholdingCodes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WithholdingChoiceDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/lookups/customers": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_TreasuryCustomers",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/treasury/lookups/suppliers": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_TreasurySuppliers",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/bank-accounts/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListBankAccounts",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BankAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_CreateBankAccount",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/bank-accounts/{company}/{code}": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_UpdateBankAccount",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/posting-rules/{company}": {
       "get": {
         "tags": [
@@ -2347,6 +3014,179 @@
           "Equity",
           "Revenue",
           "Expense"
+        ],
+        "type": "string"
+      },
+      "AllocationDto": {
+        "required": [
+          "documentId",
+          "documentNumber",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "AllocationLine": {
+        "required": [
+          "documentId",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "BankAccountDto": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "kind",
+          "accountCode",
+          "accountNumber",
+          "isActive",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankAccountKind"
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BankAccountEdit": {
+        "required": [
+          "version",
+          "nameEn",
+          "nameAr",
+          "kind",
+          "accountCode",
+          "accountNumber",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankAccountKind"
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BankAccountInput": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "kind",
+          "accountCode",
+          "accountNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankAccountKind"
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BankAccountKind": {
+        "enum": [
+          "Bank",
+          "Cash"
         ],
         "type": "string"
       },
@@ -3024,6 +3864,42 @@
           },
           "next": {
             "type": "string"
+          }
+        }
+      },
+      "OpenItem": {
+        "required": [
+          "id",
+          "number",
+          "date",
+          "dueDate",
+          "gross",
+          "open"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "open": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -4378,6 +5254,413 @@
           }
         }
       },
+      "TreasuryDto": {
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "status",
+          "date",
+          "partyCode",
+          "partyNameEn",
+          "partyNameAr",
+          "partyTaxNumber",
+          "currency",
+          "bankAccountCode",
+          "amount",
+          "withholdingCode",
+          "withholdingRate",
+          "withholdingBase",
+          "withholdingAmount",
+          "settled",
+          "allocated",
+          "advance",
+          "reference",
+          "notes",
+          "entryNumber",
+          "createdBy",
+          "approvedBy",
+          "postedBy",
+          "postedAt",
+          "version",
+          "allocations"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TreasuryKind"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TreasuryStatus"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "partyCode": {
+            "type": "string"
+          },
+          "partyNameEn": {
+            "type": "string"
+          },
+          "partyNameAr": {
+            "type": "string"
+          },
+          "partyTaxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "bankAccountCode": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "withholdingCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withholdingRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "withholdingBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "withholdingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "settled": {
+            "type": "number",
+            "format": "double"
+          },
+          "allocated": {
+            "type": "number",
+            "format": "double"
+          },
+          "advance": {
+            "type": "number",
+            "format": "double"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entryNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllocationDto"
+            }
+          }
+        }
+      },
+      "TreasuryEdit": {
+        "required": [
+          "version",
+          "partyCode",
+          "bankAccountCode",
+          "date",
+          "amount",
+          "withholdingCode",
+          "withholdingBase",
+          "allocations",
+          "reference",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bankAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "withholdingCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withholdingBase": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllocationLine"
+            }
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TreasuryInput": {
+        "required": [
+          "kind",
+          "partyCode",
+          "bankAccountCode",
+          "date",
+          "amount",
+          "withholdingCode",
+          "withholdingBase",
+          "allocations",
+          "reference",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TreasuryKind"
+          },
+          "partyCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bankAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "withholdingCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withholdingBase": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllocationLine"
+            }
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TreasuryKind": {
+        "enum": [
+          "Receipt",
+          "Payment"
+        ],
+        "type": "string"
+      },
+      "TreasuryPageDto": {
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreasurySummaryDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TreasuryStatus": {
+        "enum": [
+          "Draft",
+          "Approved",
+          "Posted"
+        ],
+        "type": "string"
+      },
+      "TreasurySummaryDto": {
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "status",
+          "date",
+          "partyCode",
+          "partyNameEn",
+          "partyNameAr",
+          "currency",
+          "bankAccountCode",
+          "amount",
+          "withholdingAmount",
+          "advance"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TreasuryKind"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TreasuryStatus"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "partyCode": {
+            "type": "string"
+          },
+          "partyNameEn": {
+            "type": "string"
+          },
+          "partyNameAr": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "bankAccountCode": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "withholdingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "advance": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "TrialBalanceDto": {
         "required": [
           "from",
@@ -4498,6 +5781,30 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "WithholdingChoiceDto": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "rate"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "number",
+            "format": "double"
           }
         }
       }

@@ -16,6 +16,9 @@ public static class FinanceEvents
     /// <summary>A customer invoice or credit note was posted.</summary>
     public const string SalesPosted = "erp-finance.sales-posted.v1";
 
+    /// <summary>A receipt or payment was posted.</summary>
+    public const string TreasuryPosted = "erp-finance.treasury-posted.v1";
+
     /// <summary>A supplier bill or debit note was posted.</summary>
     public const string PurchasePosted = "erp-finance.purchase-posted.v1";
 
@@ -55,3 +58,10 @@ public sealed record SalesPosted(
 public sealed record PurchasePosted(
     string CompanyCode, string Kind, string Number, string SupplierNumber, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
     decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber);
+
+/// <param name="Kind">"receipt" or "payment".</param>
+/// <param name="Amount">The money through the bank account.</param>
+/// <param name="Advance">What no invoice or bill took.</param>
+public sealed record TreasuryPosted(
+    string CompanyCode, string Kind, string Number, DateOnly Date, string PartyCode, string BankAccountCode, string Currency, decimal Amount,
+    decimal WithholdingAmount, decimal Advance, string EntryNumber, IReadOnlyList<Treasury.AllocationDto> Allocations);

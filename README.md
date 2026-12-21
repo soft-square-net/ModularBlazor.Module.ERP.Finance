@@ -211,6 +211,33 @@ The mirror of customer invoices, for what the company buys: draft, **approved**,
 - Permissions `erp-finance.purchases.read`, `.write`, `.approve`, `.post`; endpoints under `/purchases` as `/sales`
   (with `GET /purchases/lookups/suppliers`); posting publishes `erp-finance.purchase-posted.v1`.
 
+## Bank accounts, receipts and payments
+
+- **Bank accounts and cash boxes** (`/bank-accounts`): each names the ledger account that holds its balance: an active
+  asset account that takes entries, is not a control account and belongs to no other bank account. Once a receipt or
+  payment has used it, the ledger account stays.
+- **Receipts** (money in from a customer, `RCT-2027-000001`) and **payments** (money out to a supplier, `PAY-...`) go
+  through one bank account. Draft, approved, posted, as for invoices; a **payment is approved by someone other than its
+  writer**, a receipt may be approved by its writer.
+- **Allocation**: a document lists the posted invoices (receipt) or bills (payment) it settles, with an amount each, in
+  part or in full. **What no document takes stays as an advance** on the party (a credit on the control account) and is
+  not tied to anything yet. What is left to settle on an invoice is its total, less its credit notes, less what approved
+  or posted receipts settle (an approved receipt counts, so two cannot take the same money). The server checks it when
+  the document is written, approved and posted.
+- **Withholding tax**: pick a withholding tax code (MasterData tax code of kind Withholding) and the amount its rate is
+  applied to; the amount withheld counts towards what the document settles but is not money through the bank:
+  settled = money + withholding.
+- **Books**: a receipt debits the bank account's ledger account (the money) and the withholding account, and credits
+  Receivables for what it settles, with the customer on the line. A payment is the same with the sides swapped
+  (debit Payables, credit the bank and the withholding payable). The posting rules are of the document types
+  `receipt` and `payment`: the role `receivable` or `payable` (the control account) and `withholding-<code>`
+  (for example `withholding-wht5`).
+- Permissions `erp-finance.bank.read|write`, `erp-finance.treasury.read|write|approve|post`; posting publishes
+  `erp-finance.treasury-posted.v1` (company, kind, number, party, bank account, amount, withholding, advance, entry
+  number and what it settled).
+- Not here yet: undoing a posted receipt or payment (a refund or a returned cheque), bank reconciliation, and allocating
+  an advance to a later invoice.
+
 ## MasterData
 
 Companies belong to `ModularBlazor.Module.ERP.MasterData`, so install it first. Finance keeps a copy of each company it

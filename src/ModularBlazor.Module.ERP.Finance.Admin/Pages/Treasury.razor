@@ -1,0 +1,503 @@
+@page "/erp-finance/treasury"
+@inherits FinancePageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* A company's receipts and payments. MudTail has no component for settling documents, so the open invoices or bills
+   are a plain table with an amount to settle on each row; the server checks everything again. A payment is approved
+   by someone other than its writer; posting gives the number and the journal entry, and then nothing changes. *@
+
+<PageHeader Title="@L["Receipts and payments"]" />
+
+<div class="mud-container fn-page">
+  <header class="fn-header">
+    <label class="fn-field">@L["Company"]
+      <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    @if (_company.Length > 0)
+    {
+      <div class="fn-actions">
+        <button type="button" id="fn-new-receipt" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => StartNew(TreasuryKind.Receipt)" disabled="@Busy">@L["New receipt"]</button>
+        <button type="button" id="fn-new-payment" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => StartNew(TreasuryKind.Payment)" disabled="@Busy">@L["New payment"]</button>
+      </div>
+    }
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded && _companies.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+  }
+
+  @if (_loaded && _company.Length > 0 && _banks.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a bank account or cash box first (Bank accounts)."]</p>
+  }
+
+  @if (_open)
+  {
+    <section class="mud-paper mud-elevation-2 fn-card">
+      <h2 class="mud-typography mud-typography-h6">
+        @(_kind == TreasuryKind.Receipt ? L["Receipt"] : L["Payment"])
+        @if (_doc?.Number is { } number)
+        {
+          <bdi dir="ltr">@number</bdi>
+        }
+        else if (_doc is not null)
+        {
+          <span class="fn-muted">@L["Draft"]</span>
+        }
+      </h2>
+      @if (_doc is not null)
+      {
+        <p class="mud-typography mud-typography-body2 fn-muted">
+          <span class="fn-status fn-status-@_doc.Status.ToString().ToLowerInvariant()">@L[_doc.Status.ToString()]</span>
+          @if (_doc.EntryNumber is { } entry)
+          {
+            <span>· @L["Journal entry"] <bdi dir="ltr">@entry</bdi></span>
+          }
+        </p>
+      }
+
+      <div class="fn-entry-head">
+        <label class="fn-field">@(_kind == TreasuryKind.Receipt ? L["Customer"] : L["Supplier"])
+          <input id="fn-party" class="mud-input-slot" dir="auto" list="fn-parties" value="@_party" @oninput="SearchPartiesAsync" @onchange="PartyChosenAsync"
+                 disabled="@(!Editable)" />
+          <datalist id="fn-parties">
+            @foreach (var p in _parties)
+            {
+              <option value="@p.Code">@Name(p.NameEn, p.NameAr)</option>
+            }
+          </datalist>
+        </label>
+        <label class="fn-field">@L["Bank account"]
+          <select id="fn-bank" class="mud-input-slot" @bind="_bank" disabled="@(!Editable)">
+            <option value="">@L["Choose the bank account"]</option>
+            @foreach (var b in _banks.Where(b => b.IsActive || b.Code == _bank))
+            {
+              <option value="@b.Code">@($"{b.Code} - {Name(b.NameEn, b.NameAr)}")</option>
+            }
+          </select>
+        </label>
+        <label class="fn-field">@L["Date"]<input id="fn-date" class="mud-input-slot" type="date" @bind="_date" disabled="@(!Editable)" /></label>
+        <label class="fn-field">@(_kind == TreasuryKind.Receipt ? L["Amount received"] : L["Amount paid"])
+          <input id="fn-amount" class="mud-input-slot" type="number" step="0.01" min="0" @bind="_amount" @bind:after="Recalculate" disabled="@(!Editable)" />
+        </label>
+        <label class="fn-field">@L["Withholding tax"]
+          <select id="fn-withholding" class="mud-input-slot" @bind="_withholding" @bind:after="Recalculate" disabled="@(!Editable)">
+            <option value="">@L["None"]</option>
+            @foreach (var w in _withholdingCodes)
+            {
+              <option value="@w.Code">@($"{w.Code} - {Name(w.NameEn, w.NameAr)} ({w.Rate.ToString("0.##", CultureInfo.InvariantCulture)}%)")</option>
+            }
+          </select>
+        </label>
+        @if (_withholding.Length > 0)
+        {
+          <label class="fn-field">@L["Withholding base"]
+            <input id="fn-withholding-base" class="mud-input-slot" type="number" step="0.01" min="0" @bind="_withholdingBase" @bind:after="Recalculate" disabled="@(!Editable)" />
+          </label>
+        }
+        <label class="fn-field">@L["Reference"]<input id="fn-reference" class="mud-input-slot" dir="auto" maxlength="100" @bind="_reference" disabled="@(!Editable)" /></label>
+        <label class="fn-field fn-grow">@L["Notes"]<input id="fn-notes" class="mud-input-slot" dir="auto" maxlength="500" @bind="_notes" disabled="@(!Editable)" /></label>
+      </div>
+
+      <p class="mud-typography mud-typography-body2 fn-totals" id="fn-settle-totals">
+        @L["Withheld"] <bdi dir="ltr">@Money(_withheld)</bdi> · @L["Settles"] <bdi dir="ltr">@Money(Settled)</bdi> ·
+        @L["Allocated"] <bdi dir="ltr">@Money(Allocated)</bdi> · @L["Advance"] <bdi dir="ltr">@Money(Settled - Allocated)</bdi>
+      </p>
+
+      @if (Editable)
+      {
+        <h3 class="mud-typography mud-typography-subtitle1">@(_kind == TreasuryKind.Receipt ? L["Open invoices"] : L["Open bills"])</h3>
+        @if (_rows.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body2 fn-muted">@L["Nothing is open for this party."]</p>
+        }
+        else
+        {
+          <table class="fn-table" id="fn-open-items">
+            <thead><tr><th>@L["Number"]</th><th>@L["Due date"]</th><th>@L["Total"]</th><th>@L["Open"]</th><th>@L["Settle"]</th></tr></thead>
+            <tbody>
+              @foreach (var row in _rows)
+              {
+                <tr data-open="@row.Item.Id">
+                  <td><bdi dir="ltr">@row.Item.Number</bdi></td>
+                  <td><bdi dir="ltr">@row.Item.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                  <td><bdi dir="ltr">@Money(row.Item.Gross)</bdi></td>
+                  <td><bdi dir="ltr">@Money(row.Item.Open)</bdi></td>
+                  <td><input class="mud-input-slot fn-settle" type="number" step="0.01" min="0" max="@row.Item.Open.ToString(CultureInfo.InvariantCulture)"
+                             @bind="row.Amount" @bind:after="Recalculate" aria-label="@L["Settle"]" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="fn-row-actions">
+            <button type="button" id="fn-fill" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="FillOldestFirst">@L["Settle the oldest first"]</button>
+          </div>
+        }
+      }
+      else if (_doc is not null)
+      {
+        <table class="fn-table" id="fn-allocations">
+          <thead><tr><th>@L["Number"]</th><th>@L["Settled"]</th></tr></thead>
+          <tbody>
+            @foreach (var a in _doc.Allocations)
+            {
+              <tr><td><bdi dir="ltr">@a.DocumentNumber</bdi></td><td><bdi dir="ltr">@Money(a.Amount)</bdi></td></tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      <div class="fn-row-actions">
+        @if (Editable)
+        {
+          <button type="button" id="fn-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveButtonAsync" disabled="@Busy">@L["Save"]</button>
+        }
+        @if (_doc is { Status: TreasuryStatus.Draft })
+        {
+          <button type="button" id="fn-approve" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="ApproveAsync" disabled="@Busy">@L["Approve"]</button>
+          <button type="button" id="fn-delete" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@(_confirmDelete ? L["Press again to remove"] : L["Remove the draft"])</button>
+        }
+        @if (_doc is { Status: TreasuryStatus.Approved })
+        {
+          <button type="button" id="fn-post" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="PostAsync" disabled="@Busy">@L["Post"]</button>
+          <button type="button" id="fn-return" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReturnAsync" disabled="@Busy">@L["Return to draft"]</button>
+        }
+        <button type="button" id="fn-close" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Close">@L["Close"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_loaded && _company.Length > 0)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <div class="fn-header">
+        <label class="fn-field">@L["Show"]
+          <select id="fn-filter-kind" class="mud-input-slot" value="@(_filterKind?.ToString() ?? "")" @onchange="FilterKindAsync">
+            <option value="">@L["Receipts and payments"]</option>
+            <option value="Receipt">@L["Receipts"]</option>
+            <option value="Payment">@L["Payments"]</option>
+          </select>
+        </label>
+        <label class="fn-field">@L["Status"]
+          <select id="fn-filter-status" class="mud-input-slot" value="@(_filterStatus?.ToString() ?? "")" @onchange="FilterStatusAsync">
+            <option value="">@L["Any status"]</option>
+            <option value="Draft">@L["Draft"]</option>
+            <option value="Approved">@L["Approved"]</option>
+            <option value="Posted">@L["Posted"]</option>
+          </select>
+        </label>
+      </div>
+      @if (_items.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body1">@L["No receipts or payments yet."]</p>
+      }
+      else
+      {
+        <table class="fn-table">
+          <thead><tr><th>@L["Date"]</th><th>@L["Number"]</th><th>@L["Party"]</th><th>@L["Bank account"]</th><th>@L["Amount"]</th><th>@L["Status"]</th></tr></thead>
+          <tbody>
+            @foreach (var d in _items)
+            {
+              <tr data-document="@d.Id">
+                <td><bdi dir="ltr">@d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-open-document" @onclick="() => OpenAsync(d.Id)" disabled="@Busy">
+                    @if (d.Number is null)
+                    {
+                      @(d.Kind == TreasuryKind.Receipt ? L["Draft receipt"] : L["Draft payment"])
+                    }
+                    else
+                    {
+                      <bdi dir="ltr">@d.Number</bdi>
+                    }
+                  </button>
+                </td>
+                <td dir="auto">@Name(d.PartyNameEn, d.PartyNameAr)</td>
+                <td><bdi dir="ltr">@d.BankAccountCode</bdi></td>
+                <td><bdi dir="ltr">@(d.Kind == TreasuryKind.Payment ? "-" : "")@Money(d.Amount) @d.Currency</bdi></td>
+                <td class="fn-muted">@L[d.Status.ToString()]</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (_total > PageSize)
+        {
+          <div class="fn-pager">
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(Busy || _skip == 0)" @onclick="() => PageAsync(-PageSize)">@L["Newer"]</button>
+            <span class="fn-muted"><bdi dir="ltr">@(_skip + 1)-@(_skip + _items.Count) / @_total</bdi></span>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(Busy || _skip + PageSize >= _total)" @onclick="() => PageAsync(PageSize)">@L["Older"]</button>
+          </div>
+        }
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr, string BaseCurrency);
+  private sealed record Currency(string Code, int Decimals);
+
+  /// <summary>An open invoice or bill and the amount typed against it.</summary>
+  private sealed class Row(OpenItem item, decimal amount)
+  {
+    public OpenItem Item { get; } = item;
+    public decimal Amount { get; set; } = amount;
+  }
+
+  private const int PageSize = 20;
+
+  private List<Company> _companies = [];
+  private List<Currency> _currencies = [];
+  private string _company = "";
+  private bool _loaded;
+  private int _decimals = 2;
+
+  private List<TreasurySummaryDto> _items = [];
+  private int _total;
+  private int _skip;
+  private TreasuryKind? _filterKind;
+  private TreasuryStatus? _filterStatus;
+
+  private List<BankAccountDto> _banks = [];
+  private List<WithholdingChoiceDto> _withholdingCodes = [];
+  private List<(string Code, string NameEn, string NameAr)> _parties = [];
+
+  private bool _open;
+  private TreasuryDto? _doc;
+  private TreasuryKind _kind;
+  private string _party = "";
+  private string _bank = "";
+  private DateOnly _date;
+  private decimal _amount;
+  private string _withholding = "";
+  private decimal _withholdingBase;
+  private decimal _withheld;
+  private string _reference = "";
+  private string _notes = "";
+  private List<Row> _rows = [];
+  private bool _confirmDelete;
+
+  private bool Editable => _doc is null || _doc.Status == TreasuryStatus.Draft;
+  private decimal Settled => _amount + _withheld;
+  private decimal Allocated => _rows.Sum(r => r.Amount);
+
+  private string Money(decimal value) => value.ToString("N" + _decimals, CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      // MasterData's own lists, read as JSON: this module does not reference that module's client.
+      var masterData = HttpClients.CreateClient(HttpClientNames.WebApi);
+      _companies = await masterData.GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _currencies = await masterData.GetFromJsonAsync<List<Currency>>("api/erp-masterdata/currencies") ?? [];
+    });
+    _company = _companies.FirstOrDefault()?.Code ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length > 0)
+    {
+      var currency = _companies.FirstOrDefault(c => c.Code == _company)?.BaseCurrency;
+      _decimals = _currencies.FirstOrDefault(c => c.Code == currency)?.Decimals ?? 2;
+      await RunAsync(async () =>
+      {
+        _banks = [.. await Api.ListBankAccountsAsync(_company)];
+        _withholdingCodes = [.. await Api.TreasuryWithholdingCodesAsync()];
+        await ListAsync();
+      });
+    }
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private async Task ListAsync()
+  {
+    var page = await Api.ListTreasuryAsync(_company, _filterKind, _filterStatus, null, _skip, PageSize);
+    (_items, _total) = ([.. page.Items], page.Total);
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_items, _total, _skip) = ([], 0, 0);
+    Close();
+    await LoadAsync();
+  }
+
+  private Task FilterKindAsync(ChangeEventArgs e)
+  {
+    _filterKind = Enum.TryParse<TreasuryKind>(e.Value?.ToString(), out var kind) ? kind : null;
+    _skip = 0;
+    return RunAsync(ListAsync);
+  }
+
+  private Task FilterStatusAsync(ChangeEventArgs e)
+  {
+    _filterStatus = Enum.TryParse<TreasuryStatus>(e.Value?.ToString(), out var status) ? status : null;
+    _skip = 0;
+    return RunAsync(ListAsync);
+  }
+
+  private Task PageAsync(int by)
+  {
+    _skip = Math.Max(0, _skip + by);
+    return RunAsync(ListAsync);
+  }
+
+  private void StartNew(TreasuryKind kind) => Show(null, kind);
+
+  private Task OpenAsync(int id) => RunAsync(async () => Show(await Api.GetTreasuryAsync(_company, id), null));
+
+  private void Show(TreasuryDto? doc, TreasuryKind? newKind)
+  {
+    _doc = doc;
+    _kind = doc?.Kind ?? newKind ?? TreasuryKind.Receipt;
+    _party = doc?.PartyCode ?? "";
+    _bank = doc?.BankAccountCode ?? (_banks.Count(b => b.IsActive) == 1 ? _banks.First(b => b.IsActive).Code : "");
+    _date = doc?.Date ?? DateOnly.FromDateTime(DateTime.Today);
+    _amount = doc?.Amount ?? 0;
+    _withholding = doc?.WithholdingCode ?? "";
+    _withholdingBase = doc?.WithholdingBase ?? 0;
+    _reference = doc?.Reference ?? "";
+    _notes = doc?.Notes ?? "";
+    _rows = [];
+    _confirmDelete = false;
+    _open = true;
+    Recalculate();
+    if (doc is { Status: TreasuryStatus.Draft }) _ = LoadOpenItemsAsync(doc.Allocations);
+  }
+
+  private void Close() => (_open, _doc) = (false, null);
+
+  /// <summary>The withholding is the rate of its base, rounded like the server does.</summary>
+  private void Recalculate()
+  {
+    if (_doc is { Status: not TreasuryStatus.Draft })
+    {
+      (_withheld, _amount) = (_doc.WithholdingAmount, _doc.Amount);
+      return;
+    }
+    var rate = _withholdingCodes.FirstOrDefault(w => w.Code == _withholding)?.Rate ?? 0;
+    _withheld = _withholding.Length == 0 ? 0 : Math.Round(_withholdingBase * rate / 100m, 2, MidpointRounding.AwayFromZero);
+  }
+
+  private async Task SearchPartiesAsync(ChangeEventArgs e)
+  {
+    _party = e.Value?.ToString() ?? "";
+    if (_party.Length == 0 || _parties.Any(c => c.Code == _party.Trim().ToUpperInvariant())) return;
+    await RunAsync(async () =>
+    {
+      _parties = _kind == TreasuryKind.Receipt
+        ? [.. (await Api.TreasuryCustomersAsync(_party, 20)).Select(c => (c.Code, c.NameEn, c.NameAr))]
+        : [.. (await Api.TreasurySuppliersAsync(_party, 20)).Select(c => (c.Code, c.NameEn, c.NameAr))];
+    }, toast: false);
+    Error = null;
+  }
+
+  private Task PartyChosenAsync(ChangeEventArgs e)
+  {
+    _party = e.Value?.ToString() ?? "";
+    return LoadOpenItemsAsync([]);
+  }
+
+  /// <param name="keep">What the saved draft already settles: those amounts are put back on their rows.</param>
+  private async Task LoadOpenItemsAsync(IEnumerable<AllocationDto> keep)
+  {
+    _rows = [];
+    if (_party.Trim().Length == 0 || !Editable) return;
+    var kept = keep.ToDictionary(a => a.DocumentId, a => a.Amount);
+    await RunAsync(async () =>
+    {
+      var items = await Api.TreasuryOpenItemsAsync(_company, _kind, _party.Trim(), _doc?.Id ?? 0);
+      _rows = [.. items.Select(i => new Row(i, kept.GetValueOrDefault(i.Id)))];
+    }, toast: false);
+    StateHasChanged();
+  }
+
+  /// <summary>Puts what the document settles on the open items, the oldest due date first.</summary>
+  private void FillOldestFirst()
+  {
+    var left = Settled;
+    foreach (var row in _rows)
+    {
+      row.Amount = Math.Min(left, row.Item.Open);
+      left -= row.Amount;
+    }
+  }
+
+  private List<AllocationLine> Lines() =>
+    [.. _rows.Where(r => r.Amount > 0).Select(r => new AllocationLine { DocumentId = r.Item.Id, Amount = r.Amount })];
+
+  private async Task SaveAsync()
+  {
+    var party = _party.Trim();
+    var code = _withholding.Length == 0 ? null : _withholding;
+    var basis = code is null ? (decimal?)null : _withholdingBase;
+    _doc = _doc is null
+      ? await Api.CreateTreasuryAsync(_company, new TreasuryInput
+      {
+        Kind = _kind, PartyCode = party, BankAccountCode = _bank, Date = _date, Amount = _amount, WithholdingCode = code, WithholdingBase = basis,
+        Allocations = Lines(), Reference = _reference, Notes = _notes
+      })
+      : await Api.UpdateTreasuryAsync(_company, _doc.Id, new TreasuryEdit
+      {
+        Version = _doc.Version, PartyCode = party, BankAccountCode = _bank, Date = _date, Amount = _amount, WithholdingCode = code, WithholdingBase = basis,
+        Allocations = Lines(), Reference = _reference, Notes = _notes
+      });
+    Show(_doc, null);
+  }
+
+  private async Task SaveButtonAsync()
+  {
+    if (await RunAsync(SaveAsync, then: ListAsync)) await MudTail.ToastAsync(L["Saved."], "success");
+  }
+
+  private async Task ApproveAsync()
+  {
+    if (!await RunAsync(SaveAsync, then: ListAsync) || _doc is not { } saved) return;
+    await RunAsync(async () =>
+    {
+      Show(await Api.ApproveTreasuryAsync(_company, saved.Id, new VersionRequest { Version = saved.Version }), null);
+      await MudTail.ToastAsync(L["Approved."], "success");
+    }, then: ListAsync);
+  }
+
+  private Task ReturnAsync() => RunAsync(async () =>
+  {
+    Show(await Api.ReturnTreasuryToDraftAsync(_company, _doc!.Id, new VersionRequest { Version = _doc.Version }), null);
+  }, then: ListAsync);
+
+  private Task PostAsync() => RunAsync(async () =>
+  {
+    Show(await Api.PostTreasuryAsync(_company, _doc!.Id, new VersionRequest { Version = _doc.Version }), null);
+    await MudTail.ToastAsync(L["Posted as {0}.", _doc?.Number ?? ""], "success");
+  }, then: ListAsync);
+
+  private async Task DeleteAsync()
+  {
+    if (_doc is not { Status: TreasuryStatus.Draft } draft) return;
+    if (!_confirmDelete) { _confirmDelete = true; return; }
+    await RunAsync(async () =>
+    {
+      await Api.DeleteTreasuryAsync(_company, draft.Id, draft.Version);
+      await MudTail.ToastAsync(L["Removed."], "success");
+      Close();
+    }, then: ListAsync);
+  }
+}

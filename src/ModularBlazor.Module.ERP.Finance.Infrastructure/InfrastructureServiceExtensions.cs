@@ -4,6 +4,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
+using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Http;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
 
@@ -28,6 +29,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPostingPeriods, PostingPeriods>();
         services.AddScoped<IPostingStore, PostingStore>();
         services.AddScoped<ILedgerData, LedgerData>();
+        services.AddScoped<IOpenItems, OpenItems>();
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
         services.AddHttpClient<MasterDataLookups>();

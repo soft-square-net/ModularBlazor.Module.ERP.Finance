@@ -1,0 +1,190 @@
+@page "/erp-finance/bank-accounts"
+@inherits FinancePageBase
+@using System.Net.Http.Json
+
+@* A company's bank accounts and cash boxes. Each one names the ledger account that holds its balance (an active asset
+   account of its own that is not a control account); receipts and payments are made through them. *@
+
+<PageHeader Title="@L["Bank accounts"]" />
+
+<div class="mud-container fn-page">
+  <header class="fn-header">
+    <label class="fn-field">@L["Company"]
+      <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    @if (_company.Length > 0)
+    {
+      <button type="button" id="fn-new-bank" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="StartNew" disabled="@Busy">@L["New bank account"]</button>
+    }
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded && _companies.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+  }
+
+  @if (_open)
+  {
+    <section class="mud-paper mud-elevation-2 fn-card">
+      <h2 class="mud-typography mud-typography-h6">@(_existing is null ? L["New bank account"] : L["Bank account"])</h2>
+      <div class="fn-entry-head">
+        <label class="fn-field">@L["Code"]<input id="fn-code" class="mud-input-slot" dir="ltr" maxlength="20" @bind="_code" disabled="@(_existing is not null)" /></label>
+        <label class="fn-field">@L["Name (English)"]<input id="fn-name-en" class="mud-input-slot" maxlength="200" @bind="_nameEn" /></label>
+        <label class="fn-field">@L["Name (Arabic)"]<input id="fn-name-ar" class="mud-input-slot" dir="rtl" maxlength="200" @bind="_nameAr" /></label>
+        <label class="fn-field">@L["Kind"]
+          <select id="fn-kind" class="mud-input-slot" @bind="_kind">
+            <option value="@BankAccountKind.Bank">@L["Bank account"]</option>
+            <option value="@BankAccountKind.Cash">@L["Cash box"]</option>
+          </select>
+        </label>
+        <label class="fn-field">@L["Ledger account"]
+          <select id="fn-ledger" class="mud-input-slot" @bind="_ledger">
+            <option value="">@L["Choose the ledger account"]</option>
+            @foreach (var a in _ledgers)
+            {
+              <option value="@a.Code">@($"{a.Code} - {Name(a.NameEn, a.NameAr)}")</option>
+            }
+          </select>
+        </label>
+        @if (_kind == BankAccountKind.Bank)
+        {
+          <label class="fn-field">@L["Account number"]<input id="fn-number" class="mud-input-slot" dir="ltr" maxlength="50" @bind="_number" /></label>
+        }
+        @if (_existing is not null)
+        {
+          <label class="fn-field fn-check"><input id="fn-active" type="checkbox" @bind="_active" /> @L["Active"]</label>
+        }
+      </div>
+      <div class="fn-row-actions">
+        <button type="button" id="fn-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+        <button type="button" id="fn-close" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Close">@L["Close"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_loaded && _company.Length > 0)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      @if (_banks.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body1">@L["No bank accounts yet."]</p>
+      }
+      else
+      {
+        <table class="fn-table">
+          <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Kind"]</th><th>@L["Ledger account"]</th><th>@L["Status"]</th></tr></thead>
+          <tbody>
+            @foreach (var b in _banks)
+            {
+              <tr data-bank="@b.Code">
+                <td>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-open-bank" @onclick="() => Open(b)" disabled="@Busy">
+                    <bdi dir="ltr">@b.Code</bdi>
+                  </button>
+                </td>
+                <td dir="auto">@Name(b.NameEn, b.NameAr)</td>
+                <td>@(b.Kind == BankAccountKind.Bank ? L["Bank account"] : L["Cash box"])</td>
+                <td><bdi dir="ltr">@b.AccountCode</bdi></td>
+                <td class="fn-muted">@(b.IsActive ? L["Active"] : L["Inactive"])</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr, string BaseCurrency);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private bool _loaded;
+  private List<BankAccountDto> _banks = [];
+  private List<AccountDto> _ledgers = [];
+
+  private bool _open;
+  private BankAccountDto? _existing;
+  private string _code = "";
+  private string _nameEn = "";
+  private string _nameAr = "";
+  private BankAccountKind _kind = BankAccountKind.Bank;
+  private string _ledger = "";
+  private string _number = "";
+  private bool _active = true;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      var masterData = HttpClients.CreateClient(HttpClientNames.WebApi);
+      _companies = await masterData.GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+    });
+    _company = _companies.FirstOrDefault()?.Code ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length > 0)
+      await RunAsync(async () =>
+      {
+        _banks = [.. await Api.ListBankAccountsAsync(_company)];
+        // Postable asset accounts that are not control accounts; the server checks it again, and that no other bank account has it.
+        _ledgers = [.. (await Api.ListAccountsAsync(_company)).Where(a => a.Type == AccountType.Asset && !a.IsGroup && a.IsActive && a.Control == AccountControl.None)];
+      });
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _banks = [];
+    Close();
+    await LoadAsync();
+  }
+
+  private void StartNew()
+  {
+    (_existing, _code, _nameEn, _nameAr, _kind, _ledger, _number, _active, _open) = (null, "", "", "", BankAccountKind.Bank, "", "", true, true);
+  }
+
+  private void Open(BankAccountDto b)
+  {
+    (_existing, _code, _nameEn, _nameAr, _kind, _ledger, _number, _active, _open) =
+      (b, b.Code, b.NameEn, b.NameAr, b.Kind, b.AccountCode, b.AccountNumber ?? "", b.IsActive, true);
+  }
+
+  private void Close() => (_open, _existing) = (false, null);
+
+  private async Task SaveAsync()
+  {
+    var number = _number.Trim().Length == 0 ? null : _number.Trim();
+    var saved = await RunAsync(async () =>
+    {
+      if (_existing is null)
+        await Api.CreateBankAccountAsync(_company, new BankAccountInput
+        { Code = _code.Trim(), NameEn = _nameEn, NameAr = _nameAr, Kind = _kind, AccountCode = _ledger, AccountNumber = number });
+      else
+        await Api.UpdateBankAccountAsync(_company, _existing.Code, new BankAccountEdit
+        { Version = _existing.Version, NameEn = _nameEn, NameAr = _nameAr, Kind = _kind, AccountCode = _ledger, AccountNumber = number, IsActive = _active });
+      _banks = [.. await Api.ListBankAccountsAsync(_company)];
+    });
+    if (!saved) return;
+    await MudTail.ToastAsync(L["Saved."], "success");
+    Close();
+  }
+}

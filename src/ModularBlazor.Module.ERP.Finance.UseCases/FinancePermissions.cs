@@ -24,6 +24,12 @@ public static class FinancePermissions
     public const string PurchasesRead = "erp-finance.purchases.read";
     public const string PurchasesWrite = "erp-finance.purchases.write";
     public const string PurchasesApprove = "erp-finance.purchases.approve";
+    public const string BankRead = "erp-finance.bank.read";
+    public const string BankWrite = "erp-finance.bank.write";
+    public const string TreasuryRead = "erp-finance.treasury.read";
+    public const string TreasuryWrite = "erp-finance.treasury.write";
+    public const string TreasuryApprove = "erp-finance.treasury.approve";
+    public const string TreasuryPost = "erp-finance.treasury.post";
     public const string PurchasesPost = "erp-finance.purchases.post";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
@@ -45,6 +51,12 @@ public static class FinancePermissions
         new(PurchasesRead, "View supplier bills and debit notes"),
         new(PurchasesWrite, "Write and remove draft bills and debit notes"),
         new(PurchasesApprove, "Approve bills and debit notes (never one's own)") { BlockedWhileActing = true },
-        new(PurchasesPost, "Post bills and debit notes") { BlockedWhileActing = true }
+        new(PurchasesPost, "Post bills and debit notes") { BlockedWhileActing = true },
+        new(BankRead, "View bank accounts and cash boxes"),
+        new(BankWrite, "Write bank accounts and cash boxes"),
+        new(TreasuryRead, "View receipts and payments"),
+        new(TreasuryWrite, "Write and remove draft receipts and payments"),
+        new(TreasuryApprove, "Approve receipts and payments (a payment never by its writer)") { BlockedWhileActing = true },
+        new(TreasuryPost, "Post receipts and payments") { BlockedWhileActing = true }
     ];
 }

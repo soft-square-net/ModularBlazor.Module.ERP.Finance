@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Config;
@@ -238,6 +239,67 @@ public sealed class PurchaseDocumentConfiguration : IEntityTypeConfiguration<Pur
             line.Property(l => l.Net).HasPrecision(19, 4);
             line.Property(l => l.Tax).HasPrecision(19, 4);
             line.Property(l => l.Total).HasPrecision(19, 4);
+        });
+    }
+}
+
+public sealed class BankAccountConfiguration : IEntityTypeConfiguration<BankAccount>
+{
+    public void Configure(EntityTypeBuilder<BankAccount> bank)
+    {
+        bank.ToTable("bank_accounts");
+        bank.Property(b => b.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        bank.Property(b => b.Code).HasMaxLength(Rules.AccountCodeMaxLength);
+        bank.Property(b => b.NameEn).HasMaxLength(Rules.NameMaxLength);
+        bank.Property(b => b.NameAr).HasMaxLength(Rules.NameMaxLength);
+        bank.Property(b => b.AccountCode).HasMaxLength(Rules.AccountCodeMaxLength);
+        bank.Property(b => b.AccountNumber).HasMaxLength(BankAccount.AccountNumberMaxLength);
+        bank.Property(b => b.Version).IsConcurrencyToken();
+        bank.HasIndex(b => new { b.TenantId, b.CompanyCode, b.Code }).IsUnique();
+        bank.HasIndex(b => new { b.TenantId, b.CompanyCode, b.AccountCode }).IsUnique();
+    }
+}
+
+public sealed class TreasuryDocumentConfiguration : IEntityTypeConfiguration<TreasuryDocument>
+{
+    public void Configure(EntityTypeBuilder<TreasuryDocument> document)
+    {
+        document.ToTable("treasury_documents");
+        document.Property(d => d.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        document.Property(d => d.Currency).HasMaxLength(3);
+        document.Property(d => d.Number).HasMaxLength(TreasuryDocument.NumberMaxLength);
+        document.Property(d => d.BankAccountCode).HasMaxLength(Rules.AccountCodeMaxLength);
+        document.Property(d => d.PartyCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        document.Property(d => d.PartyNameEn).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyNameAr).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyTaxNumber).HasMaxLength(50);
+        document.Property(d => d.Amount).HasPrecision(19, 4);
+        document.Property(d => d.WithholdingCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        document.Property(d => d.WithholdingRate).HasPrecision(7, 4);
+        document.Property(d => d.WithholdingBase).HasPrecision(19, 4);
+        document.Property(d => d.WithholdingAmount).HasPrecision(19, 4);
+        document.Property(d => d.Reference).HasMaxLength(TreasuryDocument.ReferenceMaxLength);
+        document.Property(d => d.Notes).HasMaxLength(TreasuryDocument.TextMaxLength);
+        document.Property(d => d.EntryNumber).HasMaxLength(JournalEntry.NumberMaxLength);
+        document.Property(d => d.CreatedBy).HasMaxLength(TreasuryDocument.UserMaxLength);
+        document.Property(d => d.ApprovedBy).HasMaxLength(TreasuryDocument.UserMaxLength);
+        document.Property(d => d.PostedBy).HasMaxLength(TreasuryDocument.UserMaxLength);
+        document.Property(d => d.Version).IsConcurrencyToken();
+        document.Ignore(d => d.Settled);
+        document.Ignore(d => d.Allocated);
+        document.Ignore(d => d.Advance);
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Date });
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.PartyCode });
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Number });
+
+        document.OwnsMany(d => d.Allocations, part =>
+        {
+            part.ToTable("treasury_allocations");
+            part.WithOwner().HasForeignKey("TreasuryDocumentId");
+            part.HasKey(a => a.Id);
+            part.Property(a => a.DocumentNumber).HasMaxLength(TreasuryDocument.NumberMaxLength);
+            part.Property(a => a.Amount).HasPrecision(19, 4);
+            part.HasIndex(a => a.DocumentId);
         });
     }
 }

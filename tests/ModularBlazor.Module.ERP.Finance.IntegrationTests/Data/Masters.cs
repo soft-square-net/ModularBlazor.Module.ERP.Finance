@@ -18,7 +18,7 @@ internal sealed class Masters : IPartyLookup, ITaxCodeLookup, IPaymentTermLookup
         Task.FromResult<IReadOnlyList<PartyInfo>>([Supplier]);
 
     Task<IReadOnlyList<TaxCodeInfo>> ITaxCodeLookup.ListAsync(CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<TaxCodeInfo>>([new("VAT14", "VAT 14%", "ضريبة 14%", "Vat", 14m, true)]);
+        Task.FromResult<IReadOnlyList<TaxCodeInfo>>([new("VAT14", "VAT 14%", "ضريبة 14%", "Vat", 14m, true), new("WHT5", "Withholding 5%", "خصم 5%", "Withholding", 5m, true)]);
 
     Task<PaymentTermInfo?> IPaymentTermLookup.FindAsync(string code, CancellationToken ct) => Task.FromResult<PaymentTermInfo?>(null);
 }
