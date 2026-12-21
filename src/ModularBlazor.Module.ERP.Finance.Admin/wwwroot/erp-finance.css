@@ -57,3 +57,30 @@
 .fn-scroll { overflow-x: auto; }
 .fn-export { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 8px; }
 .fn-check { display: inline-flex; align-items: center; gap: 6px; align-self: center; }
+
+/* Printed documents: invoice, credit note, statement. Only the sheet prints. */
+.fn-print-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-block-end: 16px; }
+.fn-sheet { background: #fff; color: #000; max-inline-size: 210mm; margin-inline: auto; padding: 16mm; box-shadow: 0 0 6px rgba(0,0,0,.25); }
+.fn-sheet-head { display: flex; justify-content: space-between; gap: 24px; border-block-end: 2px solid #000; padding-block-end: 8px; margin-block-end: 16px; }
+.fn-sheet-head p, .fn-sheet-parties p { margin: 2px 0; }
+.fn-sheet-name { font-weight: 700; }
+.fn-sheet-title { text-align: end; }
+.fn-sheet-title h1 { font-size: 1.5rem; margin: 0 0 4px; }
+.fn-sheet-draft { color: #b00020; font-weight: 700; }
+.fn-sheet-parties { display: flex; justify-content: space-between; gap: 24px; margin-block-end: 16px; }
+.fn-sheet-label { font-size: .8rem; text-transform: uppercase; color: #555; }
+.fn-sheet-facts { display: grid; grid-template-columns: auto auto; gap: 2px 16px; margin: 0; }
+.fn-sheet-facts dt { color: #555; }
+.fn-sheet-facts dd { margin: 0; }
+.fn-sheet-lines th, .fn-sheet-lines td { border-block-end: 1px solid #999; }
+.fn-sheet-totals { display: grid; grid-template-columns: 1fr auto; gap: 2px 24px; max-inline-size: 18rem; margin-block: 12px 0; margin-inline-start: auto; }
+.fn-sheet-totals dt, .fn-sheet-totals dd { margin: 0; }
+.fn-sheet-totals dd { text-align: end; }
+.fn-sheet-grand { font-weight: 700; border-block-start: 2px solid #000; }
+.fn-sheet-notes { margin-block-start: 16px; }
+@media print {
+  body * { visibility: hidden; }
+  .fn-sheet, .fn-sheet * { visibility: visible; }
+  .fn-sheet { position: absolute; inset-block-start: 0; inset-inline: 0; max-inline-size: none; box-shadow: none; padding: 0; margin: 0; }
+  @page { size: A4; margin: 15mm; }
+}

@@ -292,6 +292,20 @@ The mirror of customer invoices, for what the company buys: draft, **approved**,
 - Limits: cost centres are not carried onto the closing entry; the screens are plain tables; amounts are in the company's
   currency.
 
+## Printed documents
+
+- **Invoice and credit note**: a posted one has a Print button on the Customer invoices screen
+  (`/erp-finance/sales/{company}/{id}/print`). **Statement**: a Print button on the Party statement screen
+  (`/erp-finance/statements/print?company=&kind=&party=&from=&to=`). They open a sheet and the browser prints it
+  (A4; only the sheet is on the paper, not the menus). There is no server rendering and no Reporting module.
+- A switch on the page sets the sheet's language, **Arabic (right to left) or English**; it starts in the user's language.
+  Company and party names, labels and the document title follow it; amounts and dates stay left to right.
+- The top of the sheet shows the company's name, tax registration number and commercial register as MasterData holds them.
+  MasterData has no address or logo for a company yet, so neither is printed.
+- A draft prints with a "not a valid document" line instead of a number. Supplier bills, receipts and payments have no
+  print page. The e-invoice (ETA) form is phase 4.
+- The sheet's look in a real browser's print preview has not been checked here; the page's content and language switch are tested.
+
 ## MasterData
 
 Companies belong to `ModularBlazor.Module.ERP.MasterData`, so install it first. Finance keeps a copy of each company it

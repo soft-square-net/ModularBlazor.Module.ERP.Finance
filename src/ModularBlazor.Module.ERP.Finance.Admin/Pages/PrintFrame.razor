@@ -1,0 +1,72 @@
+@inherits FinancePageBase
+@using System.Net.Http.Json
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
+
+@* The paper around a printed document: the company's name, tax number and commercial register at the top, in the language
+   chosen here. Only the sheet prints; the controls above it and the rest of the page stay off the paper. *@
+
+<div class="fn-print-controls">
+  <label class="fn-field">@L["Language of the sheet"]
+    <select id="fn-print-language" class="mud-input-slot" value="@(Arabic ? "ar" : "en")" @onchange="ChooseAsync">
+      <option value="ar">@L["Arabic"]</option>
+      <option value="en">@L["English"]</option>
+    </select>
+  </label>
+  <button type="button" id="fn-print" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="PrintAsync">@L["Print"]</button>
+</div>
+
+<article class="fn-sheet" dir="@(Arabic ? "rtl" : "ltr")" lang="@(Arabic ? "ar" : "en")">
+  <header class="fn-sheet-head">
+    <div class="fn-sheet-company">
+      <p class="fn-sheet-name">@(_info is null ? Company : Pick(Arabic, _info.NameEn, _info.NameAr))</p>
+      @if (_info?.TaxRegistrationNumber is { Length: > 0 } tax)
+      {
+        <p>@Pick(Arabic, "Tax registration no.", "الرقم الضريبي") <bdi dir="ltr">@tax</bdi></p>
+      }
+      @if (_info?.CommercialRegister is { Length: > 0 } register)
+      {
+        <p>@Pick(Arabic, "Commercial register", "السجل التجاري") <bdi dir="ltr">@register</bdi></p>
+      }
+    </div>
+    <div class="fn-sheet-title">
+      <h1>@Title</h1>
+      @Heading
+    </div>
+  </header>
+  @ChildContent
+</article>
+
+@code {
+  private sealed record CompanyInfo(string Code, string NameEn, string NameAr, string? TaxRegistrationNumber, string? CommercialRegister);
+
+  [Parameter, EditorRequired] public string Company { get; set; } = "";
+  [Parameter, EditorRequired] public string Title { get; set; } = "";
+  [Parameter] public bool Arabic { get; set; }
+  [Parameter] public EventCallback<bool> ArabicChanged { get; set; }
+  [Parameter] public RenderFragment? Heading { get; set; }
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  private CompanyInfo? _info;
+  private string _loadedFor = "";
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (_loadedFor == Company) return;
+    _loadedFor = Company;
+    try
+    {
+      // MasterData's own list, read as JSON: this module does not reference that module's client.
+      var all = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<CompanyInfo>>("api/erp-masterdata/companies") ?? [];
+      _info = all.FirstOrDefault(c => string.Equals(c.Code, Company, StringComparison.OrdinalIgnoreCase));
+    }
+    catch (HttpRequestException)
+    {
+      _info = null; // the sheet still prints, with the company's code
+    }
+  }
+
+  private Task ChooseAsync(ChangeEventArgs e) => ArabicChanged.InvokeAsync(e.Value?.ToString() == "ar");
+
+  private async Task PrintAsync() => await Js.InvokeVoidAsync("print");
+}

@@ -99,6 +99,9 @@ public abstract class FinancePageBase : ComponentBase
     private static string? FirstLine(string? text)
         => string.IsNullOrWhiteSpace(text) ? null : text.Split('\n', 2)[0].Trim();
 
+    /// <summary>One of two texts by a language chosen on the page, not the user's: for a sheet printed in the other language.</summary>
+    protected static string Pick(bool arabic, string en, string ar) => arabic ? ar : en;
+
     /// <summary>The record's name in the user's language.</summary>
     protected static string Name(string en, string ar) =>
         System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? ar : en;

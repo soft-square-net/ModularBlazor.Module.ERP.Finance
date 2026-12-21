@@ -296,5 +296,9 @@
   "Make the closing entry": "إنشاء قيد الإقفال",
   "The draft entry is in the journal.": "المسودة موجودة في اليومية.",
   "Open it": "افتحه",
-  "The closing entry is drafted.": "تم إعداد قيد الإقفال."
+  "The closing entry is drafted.": "تم إعداد قيد الإقفال.",
+  "Print": "طباعة",
+  "Language of the sheet": "لغة المستند",
+  "Arabic": "العربية",
+  "English": "English"
 }

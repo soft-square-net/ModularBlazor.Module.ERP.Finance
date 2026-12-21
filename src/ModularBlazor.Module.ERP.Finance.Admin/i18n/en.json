@@ -296,5 +296,9 @@
   "Make the closing entry": "Make the closing entry",
   "The draft entry is in the journal.": "The draft entry is in the journal.",
   "Open it": "Open it",
-  "The closing entry is drafted.": "The closing entry is drafted."
+  "The closing entry is drafted.": "The closing entry is drafted.",
+  "Print": "Print",
+  "Language of the sheet": "Language of the sheet",
+  "Arabic": "Arabic",
+  "English": "English"
 }

@@ -1,0 +1,97 @@
+@page "/erp-finance/statements/print"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Print"]" />
+
+<div class="mud-container fn-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_report is { } r)
+  {
+    <PrintFrame Company="@CompanyQuery" @bind-Arabic="_arabic" Title="@Pick(_arabic, "Statement of account", "كشف حساب")">
+      <Heading>
+        <p><bdi dir="ltr">@ReportSelection.Iso(r.From) - @ReportSelection.Iso(r.To)</bdi></p>
+      </Heading>
+      <ChildContent>
+        <section class="fn-sheet-parties">
+          <div>
+            <p class="fn-sheet-label">@Pick(_arabic, r.Kind == "customers" ? "Customer" : "Supplier", r.Kind == "customers" ? "العميل" : "المورد")</p>
+            <p class="fn-sheet-name">@($"{r.PartyCode} - {Pick(_arabic, r.NameEn, r.NameAr)}")</p>
+          </div>
+        </section>
+
+        <table class="fn-table fn-sheet-lines">
+          <thead>
+            <tr>
+              <th>@Pick(_arabic, "Date", "التاريخ")</th><th>@Pick(_arabic, "Type", "النوع")</th><th>@Pick(_arabic, "Number", "الرقم")</th><th>@Pick(_arabic, "Reference", "المرجع")</th>
+              <th class="fn-num">@Pick(_arabic, "Debit", "مدين")</th><th class="fn-num">@Pick(_arabic, "Credit", "دائن")</th><th class="fn-num">@Pick(_arabic, "Balance", "الرصيد")</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="fn-opening">
+              <td></td><td></td><td>@Pick(_arabic, "Opening balance", "رصيد أول المدة")</td><td></td><td></td><td></td><td class="fn-num">@Number(r.Opening)</td>
+            </tr>
+            @foreach (var row in r.Rows)
+            {
+              <tr data-type="@row.Type">
+                <td><bdi dir="ltr">@ReportSelection.Iso(row.Date)</bdi></td><td>@TypeName(row.Type)</td><td><bdi dir="ltr">@row.Number</bdi></td><td dir="auto">@row.Reference</td>
+                <td class="fn-num">@(row.Debit > 0 ? Number(row.Debit) : null)</td><td class="fn-num">@(row.Credit > 0 ? Number(row.Credit) : null)</td><td class="fn-num">@Number(row.Balance)</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="fn-totals">
+              <th colspan="4">@Pick(_arabic, "Closing balance", "الرصيد الختامي")</th>
+              <td class="fn-num">@Number(r.Debit)</td><td class="fn-num">@Number(r.Credit)</td><td class="fn-num">@Number(r.Closing)</td>
+            </tr>
+          </tfoot>
+        </table>
+        <p class="fn-sheet-notes">@(r.Kind == "customers"
+          ? Pick(_arabic, "The balance is what the customer owes.", "الرصيد هو ما يدين به العميل.")
+          : Pick(_arabic, "The balance is what is owed to the supplier.", "الرصيد هو ما يستحق للمورد."))</p>
+      </ChildContent>
+    </PrintFrame>
+  }
+</div>
+
+@code {
+  [SupplyParameterFromQuery(Name = "company")] public string CompanyQuery { get; set; } = "";
+  [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "party")] public string PartyQuery { get; set; } = "";
+  [SupplyParameterFromQuery(Name = "from")] public string? FromQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "to")] public string? ToQuery { get; set; }
+
+  private StatementDto? _report;
+  private bool _arabic = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+
+  protected override Task OnParametersSetAsync() => RunAsync(async () =>
+  {
+    var from = ReportSelection.Date(FromQuery) ?? new DateOnly(DateTime.Today.Year, 1, 1);
+    var to = ReportSelection.Date(ToQuery) ?? DateOnly.FromDateTime(DateTime.Today);
+    _report = KindQuery == "suppliers"
+      ? await Api.GetSupplierStatementAsync(CompanyQuery, PartyQuery, from, to)
+      : await Api.GetCustomerStatementAsync(CompanyQuery, PartyQuery, from, to);
+  });
+
+  private string TypeName(string type) => type switch
+  {
+    "invoice" => Pick(_arabic, "Invoice", "فاتورة"),
+    "credit-note" => Pick(_arabic, "Credit note", "إشعار دائن"),
+    "receipt" => Pick(_arabic, "Receipt", "إيصال قبض"),
+    "bill" => Pick(_arabic, "Bill", "فاتورة مورد"),
+    "debit-note" => Pick(_arabic, "Debit note", "إشعار مدين"),
+    "payment" => Pick(_arabic, "Payment", "سند صرف"),
+    _ => type
+  };
+
+  private static RenderFragment Number(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+}

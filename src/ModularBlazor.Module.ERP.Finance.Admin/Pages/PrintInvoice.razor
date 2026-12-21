@@ -1,0 +1,115 @@
+@page "/erp-finance/sales/{Company}/{Id:int}/print"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Print"]" />
+
+<div class="mud-container fn-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_doc is { } d)
+  {
+    <PrintFrame Company="@Company" @bind-Arabic="_arabic" Title="@TitleOf(d)">
+      <Heading>
+        @if (d.Number is { } number)
+        {
+          <p><bdi dir="ltr" class="fn-sheet-number">@number</bdi></p>
+        }
+        else
+        {
+          <p class="fn-sheet-draft">@Pick(_arabic, "Draft: not a valid document", "مسودة: ليست مستنداً ساري المفعول")</p>
+        }
+      </Heading>
+      <ChildContent>
+        <section class="fn-sheet-parties">
+          <div>
+            <p class="fn-sheet-label">@Pick(_arabic, d.Kind == SalesKind.Invoice ? "Bill to" : "Credit to", d.Kind == SalesKind.Invoice ? "الفاتورة إلى" : "الإشعار إلى")</p>
+            <p class="fn-sheet-name">@Pick(_arabic, d.PartyNameEn, d.PartyNameAr)</p>
+            @if (d.PartyTaxNumber is { Length: > 0 } tax)
+            {
+              <p>@Pick(_arabic, "Tax registration no.", "الرقم الضريبي") <bdi dir="ltr">@tax</bdi></p>
+            }
+          </div>
+          <dl class="fn-sheet-facts">
+            <dt>@Pick(_arabic, "Date", "التاريخ")</dt><dd><bdi dir="ltr">@Iso(d.Date)</bdi></dd>
+            @if (d.Kind == SalesKind.Invoice)
+            {
+              <dt>@Pick(_arabic, "Due date", "تاريخ الاستحقاق")</dt><dd><bdi dir="ltr">@Iso(d.DueDate)</bdi></dd>
+            }
+            @if (d.OriginalNumber is { Length: > 0 } original)
+            {
+              <dt>@Pick(_arabic, "Credits invoice", "على الفاتورة")</dt><dd><bdi dir="ltr">@original</bdi></dd>
+            }
+            @if (d.Reference is { Length: > 0 } reference)
+            {
+              <dt>@Pick(_arabic, "Reference", "المرجع")</dt><dd dir="auto">@reference</dd>
+            }
+            <dt>@Pick(_arabic, "Currency", "العملة")</dt><dd><bdi dir="ltr">@d.Currency</bdi></dd>
+          </dl>
+        </section>
+
+        <table class="fn-table fn-sheet-lines">
+          <thead>
+            <tr>
+              <th>#</th><th>@Pick(_arabic, "Description", "البيان")</th>
+              <th class="fn-num">@Pick(_arabic, "Quantity", "الكمية")</th><th class="fn-num">@Pick(_arabic, "Unit price", "سعر الوحدة")</th>
+              <th class="fn-num">@Pick(_arabic, "Discount %", "خصم %")</th><th class="fn-num">@Pick(_arabic, "Net", "الصافي")</th>
+              <th class="fn-num">@Pick(_arabic, "Tax %", "ضريبة %")</th><th class="fn-num">@Pick(_arabic, "Tax", "الضريبة")</th><th class="fn-num">@Pick(_arabic, "Total", "الإجمالي")</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var l in d.Lines)
+            {
+              <tr data-line="@l.LineNumber">
+                <td>@l.LineNumber</td><td dir="auto">@l.Description</td>
+                <td class="fn-num">@Number(l.Quantity)</td><td class="fn-num">@Number(l.UnitPrice)</td><td class="fn-num">@(l.DiscountPercent > 0 ? Number(l.DiscountPercent) : null)</td>
+                <td class="fn-num">@Number(l.Net)</td><td class="fn-num">@(l.TaxCode is null ? null : Number(l.TaxRate))</td><td class="fn-num">@Number(l.Tax)</td><td class="fn-num">@Number(l.Total)</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <dl class="fn-sheet-totals">
+          <dt>@Pick(_arabic, "Net", "الصافي")</dt><dd>@Number(d.Net)</dd>
+          <dt>@Pick(_arabic, "Tax", "الضريبة")</dt><dd>@Number(d.Tax)</dd>
+          <dt class="fn-sheet-grand">@Pick(_arabic, "Total", "الإجمالي")</dt><dd class="fn-sheet-grand"><bdi dir="ltr">@Number(d.Gross) @d.Currency</bdi></dd>
+        </dl>
+
+        @if (d.Notes is { Length: > 0 } notes)
+        {
+          <p class="fn-sheet-notes" dir="auto">@notes</p>
+        }
+        @if (d.PaymentTermCode is { Length: > 0 } term && d.Kind == SalesKind.Invoice)
+        {
+          <p class="fn-sheet-notes">@Pick(_arabic, "Payment term", "شروط الدفع"): <bdi dir="ltr">@term</bdi></p>
+        }
+      </ChildContent>
+    </PrintFrame>
+  }
+</div>
+
+@code {
+  [Parameter] public string Company { get; set; } = "";
+  [Parameter] public int Id { get; set; }
+
+  private SalesDto? _doc;
+  private bool _arabic = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+
+  protected override Task OnParametersSetAsync() => RunAsync(async () => _doc = await Api.GetSalesAsync(Company, Id));
+
+  private string TitleOf(SalesDto d) => d.Kind == SalesKind.Invoice
+    ? Pick(_arabic, "Tax invoice", "فاتورة ضريبية")
+    : Pick(_arabic, "Credit note", "إشعار دائن");
+
+  private static RenderFragment Number(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+
+  private static string Iso(DateOnly date) => ReportSelection.Iso(date);
+}

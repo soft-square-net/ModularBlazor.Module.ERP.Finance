@@ -30,6 +30,7 @@
       {
         <p class="mud-typography mud-typography-subtitle1">@($"{_report.PartyCode} - {Name(_report.NameEn, _report.NameAr)}")</p>
         <ExportButton About="(_selection, _kind, _party)" Export="ExportAsync" />
+        <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium fn-print-link" href="@PrintHref()">@L["Print"]</a>
         <div class="fn-scroll">
           <table class="fn-table">
             <thead>
@@ -133,6 +134,10 @@
       if (selection == _selection && kind == _kind && party == _party) _report = report;
     });
   }
+
+  private string PrintHref() =>
+    $"erp-finance/statements/print?company={Uri.EscapeDataString(_selection!.Company)}&kind={_kind}&party={Uri.EscapeDataString(_party)}"
+    + $"&from={ReportSelection.Iso(_selection.From)}&to={ReportSelection.Iso(_selection.To)}";
 
   private Task<ExportDto> ExportAsync(FinanceClient api, bool arabic) =>
     _kind == "suppliers"

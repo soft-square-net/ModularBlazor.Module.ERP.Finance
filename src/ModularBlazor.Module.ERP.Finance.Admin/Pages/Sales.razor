@@ -134,6 +134,10 @@
         {
           <button type="button" id="fn-credit-this" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="CreditThisAsync" disabled="@Busy">@L["Make a credit note"]</button>
         }
+        @if (_doc is { Status: SalesStatus.Posted })
+        {
+          <a id="fn-print-link" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" href="@($"erp-finance/sales/{_company}/{_doc.Id}/print")">@L["Print"]</a>
+        }
         <button type="button" id="fn-close" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Close">@L["Close"]</button>
       </div>
     </section>
