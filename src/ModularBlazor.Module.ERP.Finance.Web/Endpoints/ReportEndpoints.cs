@@ -11,6 +11,24 @@ public static class ReportEndpoints
         group.MapGet("/{company}/trial-balance/export", ExportTrialBalanceAsync).RequirePermission(FinancePermissions.JournalRead).WithName("Finance_ExportTrialBalance");
         group.MapGet("/{company}/ledger/{account}", LedgerAsync).RequirePermission(FinancePermissions.JournalRead).WithName("Finance_GetLedger");
         group.MapGet("/{company}/ledger/{account}/export", ExportLedgerAsync).RequirePermission(FinancePermissions.JournalRead).WithName("Finance_ExportLedger");
+
+        // Customers are read with the sales permission, suppliers with the purchases one.
+        group.MapGet("/{company}/ageing/customers", (string company, DateOnly asOf, Subledgers subledgers, CancellationToken ct) => AgeingAsync(company, Subledgers.Customers, asOf, subledgers, ct))
+            .RequirePermission(FinancePermissions.SalesRead).WithName("Finance_GetCustomerAgeing");
+        group.MapGet("/{company}/ageing/suppliers", (string company, DateOnly asOf, Subledgers subledgers, CancellationToken ct) => AgeingAsync(company, Subledgers.Suppliers, asOf, subledgers, ct))
+            .RequirePermission(FinancePermissions.PurchasesRead).WithName("Finance_GetSupplierAgeing");
+        group.MapGet("/{company}/ageing/customers/export", (string company, DateOnly asOf, Subledgers subledgers, CancellationToken ct, bool arabic = false) => ExportAgeingAsync(company, Subledgers.Customers, asOf, arabic, subledgers, ct))
+            .RequirePermission(FinancePermissions.SalesRead).WithName("Finance_ExportCustomerAgeing");
+        group.MapGet("/{company}/ageing/suppliers/export", (string company, DateOnly asOf, Subledgers subledgers, CancellationToken ct, bool arabic = false) => ExportAgeingAsync(company, Subledgers.Suppliers, asOf, arabic, subledgers, ct))
+            .RequirePermission(FinancePermissions.PurchasesRead).WithName("Finance_ExportSupplierAgeing");
+        group.MapGet("/{company}/statements/customers/{party}", (string company, string party, DateOnly from, DateOnly to, Subledgers subledgers, CancellationToken ct) => StatementAsync(company, Subledgers.Customers, party, from, to, subledgers, ct))
+            .RequirePermission(FinancePermissions.SalesRead).WithName("Finance_GetCustomerStatement");
+        group.MapGet("/{company}/statements/suppliers/{party}", (string company, string party, DateOnly from, DateOnly to, Subledgers subledgers, CancellationToken ct) => StatementAsync(company, Subledgers.Suppliers, party, from, to, subledgers, ct))
+            .RequirePermission(FinancePermissions.PurchasesRead).WithName("Finance_GetSupplierStatement");
+        group.MapGet("/{company}/statements/customers/{party}/export", (string company, string party, DateOnly from, DateOnly to, Subledgers subledgers, CancellationToken ct, bool arabic = false) => ExportStatementAsync(company, Subledgers.Customers, party, from, to, arabic, subledgers, ct))
+            .RequirePermission(FinancePermissions.SalesRead).WithName("Finance_ExportCustomerStatement");
+        group.MapGet("/{company}/statements/suppliers/{party}/export", (string company, string party, DateOnly from, DateOnly to, Subledgers subledgers, CancellationToken ct, bool arabic = false) => ExportStatementAsync(company, Subledgers.Suppliers, party, from, to, arabic, subledgers, ct))
+            .RequirePermission(FinancePermissions.PurchasesRead).WithName("Finance_ExportSupplierStatement");
     }
 
     private static async Task<Results<Ok<TrialBalanceDto>, ProblemHttpResult>> TrialBalanceAsync(
@@ -42,5 +60,29 @@ public static class ReportEndpoints
                 ? Result<ExportDto>.Conflict($"More than {Reports.MaxExportLines} lines: choose a shorter range.")
                 : Result<ExportDto>.Success(ReportExports.Ledger(company.ToUpperInvariant(), report.Value, arabic));
         return file.ToOkResult();
+    }
+
+    private static async Task<Results<Ok<AgeingDto>, ProblemHttpResult>> AgeingAsync(
+        string company, string kind, DateOnly asOf, Subledgers subledgers, CancellationToken ct) =>
+        (await subledgers.AgeingAsync(company, kind, asOf, ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportAgeingAsync(
+        string company, string kind, DateOnly asOf, bool arabic, Subledgers subledgers, CancellationToken ct)
+    {
+        var report = await subledgers.AgeingAsync(company, kind, asOf, ct);
+        return (report.IsSuccess ? Result<ExportDto>.Success(ReportExports.Ageing(company.ToUpperInvariant(), report.Value, arabic))
+            : report.As<AgeingDto, ExportDto>()).ToOkResult();
+    }
+
+    private static async Task<Results<Ok<StatementDto>, ProblemHttpResult>> StatementAsync(
+        string company, string kind, string party, DateOnly from, DateOnly to, Subledgers subledgers, CancellationToken ct) =>
+        (await subledgers.StatementAsync(company, kind, party, from, to, ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportStatementAsync(
+        string company, string kind, string party, DateOnly from, DateOnly to, bool arabic, Subledgers subledgers, CancellationToken ct)
+    {
+        var report = await subledgers.StatementAsync(company, kind, party, from, to, ct);
+        return (report.IsSuccess ? Result<ExportDto>.Success(ReportExports.Statement(company.ToUpperInvariant(), report.Value, arabic))
+            : report.As<StatementDto, ExportDto>()).ToOkResult();
     }
 }

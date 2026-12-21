@@ -1,0 +1,141 @@
+@page "/erp-finance/statements"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Party statement"]" />
+
+<div class="mud-container fn-page">
+  <ReportFilters OnChanged="ChangeAsync" InitialCompany="@CompanyQuery" InitialFrom="@FromQuery" InitialTo="@ToQuery" />
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_selection is not null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <div class="fn-header">
+        <label class="fn-field">@L["Statement of"]
+          <select id="fn-kind" class="mud-input-slot" value="@_kind" @onchange="ChooseKindAsync">
+            <option value="customers">@L["A customer"]</option>
+            <option value="suppliers">@L["A supplier"]</option>
+          </select>
+        </label>
+        <label class="fn-field">@L["Party code"]
+          <input id="fn-party" class="mud-input-slot" value="@_party" @onchange="ChoosePartyAsync" />
+        </label>
+      </div>
+
+      @if (_report is not null)
+      {
+        <p class="mud-typography mud-typography-subtitle1">@($"{_report.PartyCode} - {Name(_report.NameEn, _report.NameAr)}")</p>
+        <ExportButton About="(_selection, _kind, _party)" Export="ExportAsync" />
+        <div class="fn-scroll">
+          <table class="fn-table">
+            <thead>
+              <tr>
+                <th>@L["Date"]</th><th>@L["Type"]</th><th>@L["Number"]</th><th>@L["Reference"]</th>
+                <th class="fn-num">@L["Debit"]</th><th class="fn-num">@L["Credit"]</th><th class="fn-num">@L["Balance"]</th><th class="fn-num">@L["Left to settle"]</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="fn-opening">
+                <td></td><td></td><td>@L["Opening balance"]</td><td></td><td></td><td></td><td class="fn-num">@Money(_report.Opening)</td><td></td>
+              </tr>
+              @foreach (var r in _report.Rows)
+              {
+                <tr data-type="@r.Type">
+                  <td><bdi dir="ltr">@ReportSelection.Iso(r.Date)</bdi></td>
+                  <td>@TypeName(r.Type)</td>
+                  <td><bdi dir="ltr">@r.Number</bdi></td>
+                  <td dir="auto">@r.Reference</td>
+                  <td class="fn-num">@(r.Debit > 0 ? Money(r.Debit) : null)</td>
+                  <td class="fn-num">@(r.Credit > 0 ? Money(r.Credit) : null)</td>
+                  <td class="fn-num">@Money(r.Balance)</td>
+                  <td class="fn-num">@(r.Open is { } open ? Money(open) : null)</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr class="fn-totals">
+                <th colspan="4">@L["Total of the range and closing balance"]</th>
+                <td class="fn-num">@Money(_report.Debit)</td><td class="fn-num">@Money(_report.Credit)</td><td class="fn-num">@Money(_report.Closing)</td><td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="mud-typography mud-typography-body2 fn-muted">@(_kind == "customers" ? L["The balance is what the customer owes."] : L["The balance is what is owed to the supplier."])</p>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  [SupplyParameterFromQuery(Name = "company")] public string? CompanyQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "from")] public string? FromQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "to")] public string? ToQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "party")] public string? PartyQuery { get; set; }
+
+  private ReportSelection? _selection;
+  private string _kind = "customers";
+  private string _party = "";
+  private StatementDto? _report;
+
+  protected override void OnInitialized() => (_kind, _party) = (KindQuery == "suppliers" ? "suppliers" : "customers", PartyQuery ?? "");
+
+  private static RenderFragment Money(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+
+  private string TypeName(string type) => type switch
+  {
+    "invoice" => L["Invoice"],
+    "credit-note" => L["Credit note"],
+    "receipt" => L["Receipt"],
+    "bill" => L["Bill"],
+    "debit-note" => L["Debit note"],
+    "payment" => L["Payment"],
+    _ => type
+  };
+
+  private Task ChangeAsync(ReportSelection selection)
+  {
+    (_selection, _report) = (selection, null);
+    return LoadAsync();
+  }
+
+  private Task ChooseKindAsync(ChangeEventArgs e)
+  {
+    (_kind, _report) = (e.Value?.ToString() == "suppliers" ? "suppliers" : "customers", null);
+    return LoadAsync();
+  }
+
+  private Task ChoosePartyAsync(ChangeEventArgs e)
+  {
+    (_party, _report) = (e.Value?.ToString()?.Trim() ?? "", null);
+    return LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_selection is not { } selection || _party.Length == 0) return;
+    var (kind, party) = (_kind, _party);
+    await RunAsync(async () =>
+    {
+      var report = kind == "suppliers"
+        ? await Api.GetSupplierStatementAsync(selection.Company, party, selection.From, selection.To)
+        : await Api.GetCustomerStatementAsync(selection.Company, party, selection.From, selection.To);
+      if (selection == _selection && kind == _kind && party == _party) _report = report;
+    });
+  }
+
+  private Task<ExportDto> ExportAsync(FinanceClient api, bool arabic) =>
+    _kind == "suppliers"
+      ? api.ExportSupplierStatementAsync(_selection!.Company, _party, _selection.From, _selection.To, arabic)
+      : api.ExportCustomerStatementAsync(_selection!.Company, _party, _selection.From, _selection.To, arabic);
+}

@@ -12,6 +12,8 @@
       }
     </select>
   </label>
+  @if (!SingleDate)
+  {
   <label class="fn-field">@L["Period"]
     <select id="fn-period" class="mud-input-slot" value="@_period" @onchange="ChoosePeriodAsync">
       <option value="">@L["Chosen dates"]</option>
@@ -26,7 +28,8 @@
     </select>
   </label>
   <label class="fn-field">@L["From"]<input id="fn-from" type="date" class="mud-input-slot" value="@ReportSelection.Iso(_from)" @onchange="ChooseFromAsync" /></label>
-  <label class="fn-field">@L["To"]<input id="fn-to" type="date" class="mud-input-slot" value="@ReportSelection.Iso(_to)" @onchange="ChooseToAsync" /></label>
+  }
+  <label class="fn-field">@(SingleDate ? L["As of"] : L["To"])<input id="fn-to" type="date" class="mud-input-slot" value="@ReportSelection.Iso(_to)" @onchange="ChooseToAsync" /></label>
   @if (CostCentres.Count > 0 || _costCentre.Length > 0)
   {
     <label class="fn-field">@L["Cost centre"]
@@ -59,6 +62,9 @@
   [Parameter] public string? InitialFrom { get; set; }
   [Parameter] public string? InitialTo { get; set; }
   [Parameter] public string? InitialCostCentre { get; set; }
+
+  /// <summary>One date instead of a range (ageing): the period and the start are left out, and the date starts as today.</summary>
+  [Parameter] public bool SingleDate { get; set; }
 
   [Parameter] public IReadOnlyCollection<string> CostCentres { get; set; } = [];
   [Parameter, EditorRequired] public EventCallback<ReportSelection> OnChanged { get; set; }
@@ -102,6 +108,7 @@
     (_from, _to, _period) = year is null
       ? (new DateOnly(today.Year, 1, 1), today, "")
       : (year.StartDate, year.EndDate, year.Code);
+    if (SingleDate) (_from, _to, _period) = (today, today, "");
   }
 
   private async Task ChangedAsync()

@@ -38,7 +38,8 @@ public sealed class CloseTests(PostgreSqlDatabase database) : IClassFixture<Post
         await using var context = database.For(tenant);
         var year = await context.FiscalYears.SingleAsync(Ct);
         var checks = new CloseChecks(new EfRepository<FiscalYear>(context), new EfRepository<JournalEntry>(context),
-            new EfRepository<PostingRecord>(context));
+            new EfRepository<PostingRecord>(context), new EfRepository<Account>(context), new LedgerData(context),
+            new Subledgers(new SubledgerData(context)));
         return await checks.RunAsync("HQ", year.Periods.Single(p => p.Number == period), Ct);
     }
 

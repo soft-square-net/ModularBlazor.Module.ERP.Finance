@@ -1,0 +1,124 @@
+@page "/erp-finance/ageing"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Ageing"]" />
+
+<div class="mud-container fn-page">
+  <ReportFilters OnChanged="ChangeAsync" InitialCompany="@CompanyQuery" InitialTo="@AsOfQuery" InitialFrom="@AsOfQuery" SingleDate="true" />
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_selection is not null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <label class="fn-field">@L["Balances of"]
+        <select id="fn-kind" class="mud-input-slot" value="@_kind" @onchange="ChooseKindAsync">
+          <option value="customers">@L["Customers"]</option>
+          <option value="suppliers">@L["Suppliers"]</option>
+        </select>
+      </label>
+
+      @if (_report is not null)
+      {
+        @if (_report.Rows.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body1">@L["Nothing is open on this date."]</p>
+        }
+        else
+        {
+          <ExportButton About="(_selection, _kind)" Export="ExportAsync" />
+          <div class="fn-scroll">
+            <table class="fn-table">
+              <thead>
+                <tr>
+                  <th>@L["Party"]</th>
+                  <th class="fn-num">@L["Not due"]</th><th class="fn-num">@L["1-30 days"]</th><th class="fn-num">@L["31-60 days"]</th>
+                  <th class="fn-num">@L["61-90 days"]</th><th class="fn-num">@L["Over 90 days"]</th><th class="fn-num">@L["Unapplied"]</th>
+                  <th class="fn-num">@L["Total"]</th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach (var r in _report.Rows)
+                {
+                  <tr data-party="@r.PartyCode">
+                    <td><a class="mud-link" href="@StatementHref(r.PartyCode)">@($"{r.PartyCode} - {Name(r.NameEn, r.NameAr)}")</a></td>
+                    <td class="fn-num">@Money(r.NotDue)</td><td class="fn-num">@Money(r.Days1To30)</td><td class="fn-num">@Money(r.Days31To60)</td>
+                    <td class="fn-num">@Money(r.Days61To90)</td><td class="fn-num">@Money(r.Over90)</td><td class="fn-num">@Money(r.Unapplied)</td>
+                    <td class="fn-num">@Money(r.Total)</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="fn-totals">
+                  <th>@L["Total"]</th>
+                  <td class="fn-num">@Money(_report.Totals.NotDue)</td><td class="fn-num">@Money(_report.Totals.Days1To30)</td>
+                  <td class="fn-num">@Money(_report.Totals.Days31To60)</td><td class="fn-num">@Money(_report.Totals.Days61To90)</td>
+                  <td class="fn-num">@Money(_report.Totals.Over90)</td><td class="fn-num">@Money(_report.Totals.Unapplied)</td>
+                  <td class="fn-num">@Money(_report.Totals.Total)</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="mud-typography mud-typography-body2 fn-muted">@L["Counted from the due date. Money that no document takes yet shows under Unapplied."]</p>
+        }
+      }
+    </section>
+  }
+</div>
+
+@code {
+  [SupplyParameterFromQuery(Name = "company")] public string? CompanyQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "asOf")] public string? AsOfQuery { get; set; }
+  [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
+
+  private ReportSelection? _selection;
+  private string _kind = "";
+  private AgeingDto? _report;
+
+  protected override void OnInitialized() => _kind = KindQuery == "suppliers" ? "suppliers" : "customers";
+
+  private static RenderFragment Money(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+
+  private string StatementHref(string party) =>
+    $"erp-finance/statements?company={Uri.EscapeDataString(_selection!.Company)}&kind={_kind}&party={Uri.EscapeDataString(party)}"
+    + $"&from={ReportSelection.Iso(new DateOnly(_selection.To.Year, 1, 1))}&to={ReportSelection.Iso(_selection.To)}";
+
+  private Task ChangeAsync(ReportSelection selection)
+  {
+    (_selection, _report) = (selection, null);
+    return LoadAsync();
+  }
+
+  private Task ChooseKindAsync(ChangeEventArgs e)
+  {
+    (_kind, _report) = (e.Value?.ToString() == "suppliers" ? "suppliers" : "customers", null);
+    return LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_selection is not { } selection) return;
+    var kind = _kind;
+    await RunAsync(async () =>
+    {
+      var report = kind == "suppliers"
+        ? await Api.GetSupplierAgeingAsync(selection.Company, selection.To)
+        : await Api.GetCustomerAgeingAsync(selection.Company, selection.To);
+      if (selection == _selection && kind == _kind) _report = report;
+    });
+  }
+
+  private Task<ExportDto> ExportAsync(FinanceClient api, bool arabic) =>
+    _kind == "suppliers"
+      ? api.ExportSupplierAgeingAsync(_selection!.Company, _selection.To, arabic)
+      : api.ExportCustomerAgeingAsync(_selection!.Company, _selection.To, arabic);
+}

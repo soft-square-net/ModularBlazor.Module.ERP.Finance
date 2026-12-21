@@ -23,7 +23,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
 namespace ModularBlazor.Module.ERP.Finance.IntegrationTests.Data;
 
 /// <summary>Receipts and payments as the handlers run them, on PostgreSQL. Each test uses a tenant of its own.</summary>
-public sealed class TreasuryTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
+public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateOnly Day = new(2027, 3, 15);

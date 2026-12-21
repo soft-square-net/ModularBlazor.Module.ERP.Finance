@@ -30,6 +30,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPostingStore, PostingStore>();
         services.AddScoped<ILedgerData, LedgerData>();
         services.AddScoped<IOpenItems, OpenItems>();
+        services.AddScoped<ISubledgerData, SubledgerData>();
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
         services.AddHttpClient<MasterDataLookups>();

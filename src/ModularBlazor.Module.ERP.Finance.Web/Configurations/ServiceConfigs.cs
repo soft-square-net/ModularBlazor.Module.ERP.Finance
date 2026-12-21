@@ -24,6 +24,7 @@ public static class ServiceConfigs
         services.AddScoped<CompanyDirectory>();
         services.AddScoped<Poster>();
         services.AddScoped<Reports>();
+        services.AddScoped<Subledgers>();
         services.AddScoped<CloseChecks>();
         services.AddScoped<RequestProcessor>();
         services.AddScoped<SalesInputs>();

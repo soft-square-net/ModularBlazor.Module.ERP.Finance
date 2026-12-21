@@ -1,6 +1,9 @@
+using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Periods;
 
@@ -10,11 +13,12 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Periods;
 public sealed record CloseProblem(string Code, int Count, string Reason);
 
 /// <summary>
-/// A period closes when the earlier ones are closed and nothing dated in it still waits to be booked. Subledgers to
-/// compare with the control accounts come with invoices and payments.
+/// A period closes when the earlier ones are closed, nothing dated in it still waits to be booked, and each control
+/// account is what the customers' (suppliers') balances add up to at the end of the period.
 /// </summary>
 public sealed class CloseChecks(
-    IReadRepository<FiscalYear> years, IReadRepository<JournalEntry> entries, IReadRepository<PostingRecord> requests)
+    IReadRepository<FiscalYear> years, IReadRepository<JournalEntry> entries, IReadRepository<PostingRecord> requests,
+    IReadRepository<Account> accounts, ILedgerData ledger, Subledgers subledgers)
 {
     public async Task<IReadOnlyList<CloseProblem>> RunAsync(string company, FiscalPeriod period, CancellationToken ct)
     {
@@ -33,6 +37,23 @@ public sealed class CloseChecks(
 
         var rejected = await requests.CountAsync(new RejectedInRangeSpec(company, period.StartDate, period.EndDate), ct);
         Add("rejected-requests", rejected, $"Requests from other modules not booked: {rejected}.");
+
+        foreach (var (control, kind, name) in new[]
+                 {
+                     (AccountControl.Receivables, TreasuryKind.Receipt, "Receivables"),
+                     (AccountControl.Payables, TreasuryKind.Payment, "Payables")
+                 })
+        {
+            var codes = (await accounts.ListAsync(new ChartSpec(company), ct)).Where(a => a.Control == control).Select(a => a.Code).ToHashSet();
+            // Debit minus credit; payables are a liability, so what is owed is the opposite.
+            var inLedger = (await ledger.SumsAsync(new ReportFilter(company, period.EndDate, period.EndDate, DateOnly.MinValue, null), ct))
+                .Where(s => codes.Contains(s.Account)).Sum(s => s.Before + s.Debit - s.Credit);
+            if (control == AccountControl.Payables) inLedger = -inLedger;
+            var inSubledger = await subledgers.TotalAsync(company, kind, period.EndDate, ct);
+            if (inLedger != inSubledger)
+                Add($"{name.ToLowerInvariant()}-differ", 1,
+                    $"{name}: the control accounts hold {inLedger:0.00}, the {(kind == TreasuryKind.Receipt ? "customer" : "supplier")} balances add up to {inSubledger:0.00}.");
+        }
 
         return problems;
     }

@@ -238,6 +238,23 @@ The mirror of customer invoices, for what the company buys: draft, **approved**,
 - Not here yet: undoing a posted receipt or payment (a refund or a returned cheque), bank reconciliation, and allocating
   an advance to a later invoice.
 
+## Ageing, party statements and the close check
+
+- **Ageing** (`/erp-finance/ageing`): for customers (read with `erp-finance.sales.read`) or suppliers (`erp-finance.purchases.read`),
+  what is open on each posted invoice (bill) on a date you pick, in the buckets not due, 1-30, 31-60, 61-90 and over 90 days
+  past the **due date**. Credit (debit) notes and receipts (payments) count when posted and dated up to that date, so an
+  ageing of a past date does not change when later documents are posted. Money that no document takes yet (advances) shows
+  as **Unapplied**, a negative amount, so the total equals the party's balance.
+- **Party statement** (`/erp-finance/statements`): every invoice, credit note and receipt of a customer (bill, debit note
+  and payment of a supplier) in a range, with the opening balance, a running balance (what the customer owes, or what is
+  owed to the supplier) and what is left to settle on each invoice at the end of the range.
+- Both export to Excel, in Arabic (right to left) or English, like the trial balance.
+- **Period close**: a period cannot close while the control accounts differ from the customer or supplier balances at its end
+  (`receivables-differ`, `payables-differ`). Entries cannot reach a control account except through documents, so a difference
+  points to a posting made around them.
+- Limits: the screens are plain tables (MudTail has no ageing component); the ageing reads every posted document up to the
+  date, so very large histories are slower; amounts are in the company's currency.
+
 ## MasterData
 
 Companies belong to `ModularBlazor.Module.ERP.MasterData`, so install it first. Finance keeps a copy of each company it
