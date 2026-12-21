@@ -16,6 +16,9 @@ public static class FinanceEvents
     /// <summary>A customer invoice or credit note was posted.</summary>
     public const string SalesPosted = "erp-finance.sales-posted.v1";
 
+    /// <summary>A supplier bill or debit note was posted.</summary>
+    public const string PurchasePosted = "erp-finance.purchase-posted.v1";
+
     /// <summary>The answers to a module's posting request.</summary>
     public const string EntryPosted = "erp-finance.entry-posted.v1";
     public const string PostingRejected = "erp-finance.posting-rejected.v1";
@@ -45,4 +48,10 @@ public sealed record JournalPosted(
 /// <param name="Kind">"invoice" or "credit-note".</param>
 public sealed record SalesPosted(
     string CompanyCode, string Kind, string Number, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
+    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber);
+
+/// <param name="Kind">"bill" or "debit-note".</param>
+/// <param name="SupplierNumber">The number on the supplier's own document.</param>
+public sealed record PurchasePosted(
+    string CompanyCode, string Kind, string Number, string SupplierNumber, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
     decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber);

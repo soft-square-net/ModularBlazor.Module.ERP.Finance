@@ -264,22 +264,6 @@ public sealed class SalesTests(PostgreSqlDatabase database) : IClassFixture<Post
         public Task<CompanyInfo?> FindAsync(string code, CancellationToken ct) => Task.FromResult<CompanyInfo?>(null);
     }
 
-    /// <summary>MasterData, as the tests need it.</summary>
-    private sealed class Masters : IPartyLookup, ITaxCodeLookup, IPaymentTermLookup
-    {
-        private static readonly PartyInfo Acme = new("C001", "Acme", "أكمي", true, false, "123-456-789", null, true);
-
-        Task<PartyInfo?> IPartyLookup.FindAsync(string code, CancellationToken ct) => Task.FromResult<PartyInfo?>(code == "C001" ? Acme : null);
-
-        public Task<IReadOnlyList<PartyInfo>> SearchCustomersAsync(string? text, int take, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<PartyInfo>>([Acme]);
-
-        Task<IReadOnlyList<TaxCodeInfo>> ITaxCodeLookup.ListAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<TaxCodeInfo>>([new("VAT14", "VAT 14%", "ضريبة 14%", "Vat", 14m, true)]);
-
-        Task<PaymentTermInfo?> IPaymentTermLookup.FindAsync(string code, CancellationToken ct) => Task.FromResult<PaymentTermInfo?>(null);
-    }
-
     private sealed class Caller : IAccessScopes
     {
         public string? UserId => "mona";

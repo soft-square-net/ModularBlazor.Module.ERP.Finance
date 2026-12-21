@@ -16,7 +16,8 @@ public enum AccountControl
 {
     /// <summary>An ordinary account.</summary>
     None = 0,
-    Receivables = 1
+    Receivables = 1,
+    Payables = 2
 }
 
 /// <summary>
@@ -60,6 +61,8 @@ public sealed class Account : AggregateRoot<int>, ITenantOwned
         if (!Enum.IsDefined(control)) throw new DomainException("Choose a control kind that exists.");
         if (control == AccountControl.Receivables && Type != AccountType.Asset)
             throw new DomainException("Receivables are an asset, so only an asset account is their control account.");
+        if (control == AccountControl.Payables && Type != AccountType.Liability)
+            throw new DomainException("Payables are a liability, so only a liability account is their control account.");
         if (control != AccountControl.None && isGroup) throw new DomainException("A group takes no entries, so it cannot be a control account.");
         Control = control;
         (NameEn, NameAr) = Rules.Names(nameEn, nameAr);

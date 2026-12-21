@@ -139,12 +139,13 @@ public sealed class SalesDocumentTests
     }
 
     [Fact]
-    public void EveryYearNumbersInvoicesAndCreditNotes()
+    public void EveryYearNumbersEachKindOfDocument()
     {
         var year = FiscalYear.Create("HQ", "2027", new DateOnly(2027, 1, 1), 12);
 
         year.Numbering.Select(n => (n.DocumentType, n.Prefix)).ShouldBe(
-            [(DocumentTypes.Journal, "JV"), (DocumentTypes.SalesInvoice, "INV"), (DocumentTypes.CreditNote, "CN")], ignoreOrder: true);
+            [(DocumentTypes.Journal, "JV"), (DocumentTypes.SalesInvoice, "INV"), (DocumentTypes.CreditNote, "CN"),
+             (DocumentTypes.PurchaseBill, "BILL"), (DocumentTypes.DebitNote, "DN")], ignoreOrder: true);
     }
 
     [Fact]
@@ -153,6 +154,6 @@ public sealed class SalesDocumentTests
         var year = FiscalYear.Create("HQ", "2027", new DateOnly(2027, 1, 1), 12);
 
         year.EnsureNumbering().ShouldBeFalse();
-        year.Numbering.Count.ShouldBe(3);
+        year.Numbering.Count.ShouldBe(5);
     }
 }

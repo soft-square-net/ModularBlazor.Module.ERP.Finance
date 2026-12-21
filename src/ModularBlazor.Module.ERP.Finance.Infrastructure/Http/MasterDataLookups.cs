@@ -21,9 +21,13 @@ public sealed class MasterDataLookups(HttpClient http, IHttpContextAccessor acce
     public async Task<PartyInfo?> FindAsync(string code, CancellationToken ct) =>
         await GetAsync<PartyInfo>($"parties/{Uri.EscapeDataString(code)}", ct);
 
-    public async Task<IReadOnlyList<PartyInfo>> SearchCustomersAsync(string? text, int take, CancellationToken ct)
+    public Task<IReadOnlyList<PartyInfo>> SearchCustomersAsync(string? text, int take, CancellationToken ct) => SearchAsync("customer", text, take, ct);
+
+    public Task<IReadOnlyList<PartyInfo>> SearchSuppliersAsync(string? text, int take, CancellationToken ct) => SearchAsync("supplier", text, take, ct);
+
+    private async Task<IReadOnlyList<PartyInfo>> SearchAsync(string role, string? text, int take, CancellationToken ct)
     {
-        var path = $"parties?role=customer&pageSize={take}&page=1" + (string.IsNullOrWhiteSpace(text) ? "" : $"&search={Uri.EscapeDataString(text)}");
+        var path = $"parties?role={role}&pageSize={take}&page=1" + (string.IsNullOrWhiteSpace(text) ? "" : $"&search={Uri.EscapeDataString(text)}");
         return (await GetAsync<PartyPage>(path, ct))?.Items.Where(p => p.IsActive).ToList() ?? [];
     }
 

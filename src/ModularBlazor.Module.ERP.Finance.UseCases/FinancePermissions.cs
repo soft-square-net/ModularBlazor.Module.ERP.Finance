@@ -21,6 +21,11 @@ public static class FinancePermissions
     public const string SalesApprove = "erp-finance.sales.approve";
     public const string SalesPost = "erp-finance.sales.post";
 
+    public const string PurchasesRead = "erp-finance.purchases.read";
+    public const string PurchasesWrite = "erp-finance.purchases.write";
+    public const string PurchasesApprove = "erp-finance.purchases.approve";
+    public const string PurchasesPost = "erp-finance.purchases.post";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(AccountsRead, "View the chart of accounts"),
@@ -36,6 +41,10 @@ public static class FinancePermissions
         new(SalesRead, "View customer invoices and credit notes"),
         new(SalesWrite, "Write and remove draft invoices and credit notes"),
         new(SalesApprove, "Approve invoices and credit notes") { BlockedWhileActing = true },
-        new(SalesPost, "Post invoices and credit notes") { BlockedWhileActing = true }
+        new(SalesPost, "Post invoices and credit notes") { BlockedWhileActing = true },
+        new(PurchasesRead, "View supplier bills and debit notes"),
+        new(PurchasesWrite, "Write and remove draft bills and debit notes"),
+        new(PurchasesApprove, "Approve bills and debit notes (never one's own)") { BlockedWhileActing = true },
+        new(PurchasesPost, "Post bills and debit notes") { BlockedWhileActing = true }
     ];
 }

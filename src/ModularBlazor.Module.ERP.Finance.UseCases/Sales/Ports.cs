@@ -25,6 +25,9 @@ public interface IPartyLookup
 
     /// <summary>Active customers matching a text in their code or name, a page of them.</summary>
     Task<IReadOnlyList<PartyInfo>> SearchCustomersAsync(string? text, int take, CancellationToken ct);
+
+    /// <summary>Active suppliers matching a text in their code or name.</summary>
+    Task<IReadOnlyList<PartyInfo>> SearchSuppliersAsync(string? text, int take, CancellationToken ct);
 }
 
 public interface ITaxCodeLookup

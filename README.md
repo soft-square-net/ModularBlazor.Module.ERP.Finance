@@ -195,6 +195,22 @@ is corrected by a **credit note**.
 
 Posting publishes `erp-finance.sales-posted.v1` (company, kind, number, dates, customer, net, tax, gross, entry number).
 
+## Supplier bills and debit notes
+
+The mirror of customer invoices, for what the company buys: draft, **approved**, then **posted** (`BILL-2027-000001`,
+`DN-2027-000001`, same gap-free counters). Differences from invoices:
+
+- **The supplier's own number** is required and is used once per supplier and kind of document (the same bill cannot be
+  entered twice); it is shown in the entry's description.
+- **Approval is by someone other than the writer**: the writer is refused even when they hold the permission.
+- **Debit notes** take back from a posted bill of the same supplier, together never more than its total.
+- **Books**: the entry debits the expense (or asset) accounts the lines name and the input-tax accounts, and credits
+  Payables (with the supplier on the line); a debit note swaps debit and credit. The posting rules are of the document
+  type `purchase-bill`: the role `payable` and `tax-<code>`. Mark the payables account (a liability) as the **payables
+  control account** in the chart; as with receivables, only documents post to it.
+- Permissions `erp-finance.purchases.read`, `.write`, `.approve`, `.post`; endpoints under `/purchases` as `/sales`
+  (with `GET /purchases/lookups/suppliers`); posting publishes `erp-finance.purchase-posted.v1`.
+
 ## MasterData
 
 Companies belong to `ModularBlazor.Module.ERP.MasterData`, so install it first. Finance keeps a copy of each company it

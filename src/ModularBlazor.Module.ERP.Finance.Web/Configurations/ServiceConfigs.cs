@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Periods;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
+using ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,6 +27,8 @@ public static class ServiceConfigs
         services.AddScoped<RequestProcessor>();
         services.AddScoped<SalesInputs>();
         services.AddScoped<SalesBooking>();
+        services.AddScoped<PurchaseInputs>();
+        services.AddScoped<PurchaseBooking>();
         services.TryAddSingleton(TimeProvider.System);
 
         // Integration event handlers, by pattern; the same patterns are the manifest's Subscriptions.

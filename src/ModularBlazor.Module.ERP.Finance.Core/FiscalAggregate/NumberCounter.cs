@@ -6,9 +6,11 @@ public static class DocumentTypes
     public const string Journal = "journal";
     public const string SalesInvoice = "sales-invoice";
     public const string CreditNote = "credit-note";
+    public const string PurchaseBill = "purchase-bill";
+    public const string DebitNote = "debit-note";
 
     public static IReadOnlyDictionary<string, string> DefaultPrefixes { get; } =
-        new Dictionary<string, string> { [Journal] = "JV", [SalesInvoice] = "INV", [CreditNote] = "CN" };
+        new Dictionary<string, string> { [Journal] = "JV", [SalesInvoice] = "INV", [CreditNote] = "CN", [PurchaseBill] = "BILL", [DebitNote] = "DN" };
 }
 
 /// <summary>

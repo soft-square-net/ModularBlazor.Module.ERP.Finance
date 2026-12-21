@@ -44,7 +44,7 @@ public sealed class Poster(
             {
                 if (!entry.IsDocumentEntry)
                     return Refusal.Invalid("control-account",
-                        $"Line {line.LineNumber}: {line.AccountCode} is a control account; only invoices and credit notes post to it.");
+                        $"Line {line.LineNumber}: {line.AccountCode} is a control account; only its own documents (invoices, bills, credit and debit notes) post to it.");
                 if (string.IsNullOrEmpty(line.PartyCode))
                     return Refusal.Invalid("party-missing", $"Line {line.LineNumber}: a line on {line.AccountCode} needs a customer.");
             }

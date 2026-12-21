@@ -6,6 +6,7 @@ using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Config;
@@ -183,6 +184,57 @@ public sealed class SalesDocumentConfiguration : IEntityTypeConfiguration<SalesD
             line.Property(l => l.TaxCode).HasMaxLength(Rules.PartyCodeMaxLength);
             line.Property(l => l.TaxRate).HasPrecision(7, 4);
             line.Property(l => l.RevenueAccount).HasMaxLength(Rules.AccountCodeMaxLength);
+            line.Property(l => l.Net).HasPrecision(19, 4);
+            line.Property(l => l.Tax).HasPrecision(19, 4);
+            line.Property(l => l.Total).HasPrecision(19, 4);
+        });
+    }
+}
+
+public sealed class PurchaseDocumentConfiguration : IEntityTypeConfiguration<PurchaseDocument>
+{
+    public void Configure(EntityTypeBuilder<PurchaseDocument> document)
+    {
+        document.ToTable("purchase_documents");
+        document.Property(d => d.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        document.Property(d => d.Currency).HasMaxLength(3);
+        document.Property(d => d.Number).HasMaxLength(PurchaseDocument.NumberMaxLength);
+        document.Property(d => d.PartyCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        document.Property(d => d.PartyNameEn).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyNameAr).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyTaxNumber).HasMaxLength(50);
+        document.Property(d => d.PaymentTermCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        document.Property(d => d.SupplierNumber).HasMaxLength(PurchaseDocument.SupplierNumberMaxLength);
+        document.Property(d => d.Reference).HasMaxLength(PurchaseDocument.ReferenceMaxLength);
+        document.Property(d => d.Notes).HasMaxLength(PurchaseDocument.TextMaxLength);
+        document.Property(d => d.OriginalNumber).HasMaxLength(PurchaseDocument.NumberMaxLength);
+        document.Property(d => d.EntryNumber).HasMaxLength(JournalEntry.NumberMaxLength);
+        document.Property(d => d.CreatedBy).HasMaxLength(PurchaseDocument.UserMaxLength);
+        document.Property(d => d.ApprovedBy).HasMaxLength(PurchaseDocument.UserMaxLength);
+        document.Property(d => d.PostedBy).HasMaxLength(PurchaseDocument.UserMaxLength);
+        document.Property(d => d.NetTotal).HasPrecision(19, 4);
+        document.Property(d => d.TaxTotal).HasPrecision(19, 4);
+        document.Property(d => d.GrossTotal).HasPrecision(19, 4);
+        document.Property(d => d.Version).IsConcurrencyToken();
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Date });
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.PartyCode });
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.OriginalId });
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.PartyCode, d.SupplierNumber });
+        // Drafts have no number; the locked counter is what keeps numbers apart, as for journal entries.
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Number });
+
+        document.OwnsMany(d => d.Lines, line =>
+        {
+            line.ToTable("purchase_lines");
+            line.WithOwner().HasForeignKey("PurchaseDocumentId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.Description).HasMaxLength(PurchaseDocument.TextMaxLength);
+            line.Property(l => l.Quantity).HasPrecision(19, 4);
+            line.Property(l => l.UnitPrice).HasPrecision(19, 4);
+            line.Property(l => l.DiscountPercent).HasPrecision(7, 2);
+            line.Property(l => l.TaxCode).HasMaxLength(Rules.PartyCodeMaxLength);
+            line.Property(l => l.TaxRate).HasPrecision(7, 4);
+            line.Property(l => l.ExpenseAccount).HasMaxLength(Rules.AccountCodeMaxLength);
             line.Property(l => l.Net).HasPrecision(19, 4);
             line.Property(l => l.Tax).HasPrecision(19, 4);
             line.Property(l => l.Total).HasPrecision(19, 4);

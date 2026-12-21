@@ -1,0 +1,495 @@
+@page "/erp-finance/purchases"
+@inherits FinancePageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* A company's supplier bills and debit notes. The lines are MudTail's document lines grid: it checks and adds up
+   while the person types, and the server checks everything again. A draft is approved, then posted: posting gives it
+   its number and its journal entry, and after that nothing changes (a debit note corrects it). *@
+
+<PageHeader Title="@L["Supplier bills"]" />
+
+<div class="mud-container fn-page">
+  <header class="fn-header">
+    <label class="fn-field">@L["Company"]
+      <select id="fn-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    @if (_company.Length > 0)
+    {
+      <div class="fn-actions">
+        <button type="button" id="fn-new-bill" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => StartNewAsync(PurchaseKind.Bill)" disabled="@Busy">@L["New bill"]</button>
+        <button type="button" id="fn-new-debit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => StartNewAsync(PurchaseKind.DebitNote)" disabled="@Busy">@L["New debit note"]</button>
+      </div>
+    }
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_loaded && _companies.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2">@L["Add a company in Master data first."]</p>
+  }
+
+  @if (_open)
+  {
+    <section class="mud-paper mud-elevation-2 fn-card">
+      <h2 class="mud-typography mud-typography-h6">
+        @(_kind == PurchaseKind.Bill ? L["Bill"] : L["Debit note"])
+        @if (_doc?.Number is { } number)
+        {
+          <bdi dir="ltr">@number</bdi>
+        }
+        else if (_doc is not null)
+        {
+          <span class="fn-muted">@L["Draft"]</span>
+        }
+      </h2>
+      @if (_doc is not null)
+      {
+        <p class="mud-typography mud-typography-body2 fn-muted">
+          <span class="fn-status fn-status-@_doc.Status.ToString().ToLowerInvariant()">@L[_doc.Status.ToString()]</span>
+          @if (_doc.EntryNumber is { } entry)
+          {
+            @L["Journal entry {0}", entry]
+          }
+        </p>
+      }
+      @if (_kind == PurchaseKind.DebitNote)
+      {
+        @if (_doc is null)
+        {
+          <label class="fn-field">@L["Takes back from bill"]
+            <select id="fn-original" class="mud-input-slot" value="@_originalId" @onchange="ChooseOriginal">
+              <option value="0">@L["Choose the bill"]</option>
+              @foreach (var i in _bills)
+              {
+                <option value="@i.Id">@($"{i.Number} - {i.PartyCode} - {Money(i.Gross)}")</option>
+              }
+            </select>
+          </label>
+        }
+        else
+        {
+          <p class="mud-typography mud-typography-body2">@L["Takes back from {0}", _doc.OriginalNumber ?? ""]</p>
+        }
+      }
+
+      <div class="fn-entry-head">
+        <label class="fn-field">@L["Supplier"]
+          <input id="fn-party" class="mud-input-slot" dir="auto" list="fn-suppliers" value="@_party" @oninput="SearchSuppliersAsync"
+                 disabled="@(!Editable || _kind == PurchaseKind.DebitNote)" />
+          <datalist id="fn-suppliers">
+            @foreach (var c in _suppliers)
+            {
+              <option value="@c.Code">@Name(c.NameEn, c.NameAr)</option>
+            }
+          </datalist>
+        </label>
+        @if (_doc is not null)
+        {
+          <span class="mud-typography mud-typography-body2 fn-muted" dir="auto">@Name(_doc.PartyNameEn, _doc.PartyNameAr)</span>
+        }
+        <label class="fn-field">@L["Date"]<input id="fn-date" class="mud-input-slot" type="date" @bind="_date" disabled="@(!Editable)" /></label>
+        <label class="fn-field">@L["Due date"]<input id="fn-due" class="mud-input-slot" type="date" @bind="_due" disabled="@(!Editable)" /></label>
+        <label class="fn-field">@L["Payment term"]<input id="fn-term" class="mud-input-slot" maxlength="20" @bind="_term" disabled="@(!Editable)" /></label>
+        <label class="fn-field">@L["Supplier's number"]<input id="fn-supplier-number" class="mud-input-slot" dir="auto" maxlength="50" @bind="_supplierNumber" disabled="@(!Editable)" /></label>
+        <label class="fn-field">@L["Reference"]<input id="fn-reference" class="mud-input-slot" dir="auto" maxlength="100" @bind="_reference" disabled="@(!Editable)" /></label>
+        <label class="fn-field fn-grow">@L["Notes"]<input id="fn-notes" class="mud-input-slot" dir="auto" maxlength="500" @bind="_notes" disabled="@(!Editable)" /></label>
+      </div>
+      <p class="mud-typography mud-typography-caption fn-muted">@L["Leave the due date empty to work it out from the payment term (the supplier's, unless one is typed)."]</p>
+
+      <MudTailLinesGrid @key="_key" @ref="_grid" Columns="Columns" Lists="_lists" Rows="_rows" Decimals="_decimals"
+                        ReadOnly="!Editable" Posting="false" OnSave="SaveFromGridAsync" />
+
+      @if (_doc is not null)
+      {
+        <p class="mud-typography mud-typography-body2 fn-totals">
+          @L["Net"] <bdi dir="ltr">@Money(_doc.Net)</bdi> · @L["Tax"] <bdi dir="ltr">@Money(_doc.Tax)</bdi> · @L["Total"] <bdi dir="ltr">@Money(_doc.Gross) @_doc.Currency</bdi>
+        </p>
+      }
+
+      <div class="fn-row-actions">
+        @if (Editable)
+        {
+          <button type="button" id="fn-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveButtonAsync" disabled="@Busy">@L["Save"]</button>
+        }
+        @if (_doc is { Status: PurchaseStatus.Draft })
+        {
+          <button type="button" id="fn-approve" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="ApproveAsync" disabled="@Busy">@L["Approve"]</button>
+          <button type="button" id="fn-delete" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@(_confirmDelete ? L["Press again to remove"] : L["Remove the draft"])</button>
+        }
+        @if (_doc is { Status: PurchaseStatus.Approved })
+        {
+          <button type="button" id="fn-post" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="PostAsync" disabled="@Busy">@L["Post"]</button>
+          <button type="button" id="fn-return" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReturnAsync" disabled="@Busy">@L["Return to draft"]</button>
+        }
+        @if (_doc is { Status: PurchaseStatus.Posted, Kind: PurchaseKind.Bill })
+        {
+          <button type="button" id="fn-debit-this" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="DebitThisAsync" disabled="@Busy">@L["Make a debit note"]</button>
+        }
+        <button type="button" id="fn-close" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Close">@L["Close"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_loaded && _company.Length > 0)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <div class="fn-header">
+        <label class="fn-field">@L["Show"]
+          <select id="fn-filter-kind" class="mud-input-slot" value="@(_filterKind?.ToString() ?? "")" @onchange="FilterKindAsync">
+            <option value="">@L["Bills and debit notes"]</option>
+            <option value="Bill">@L["Bills"]</option>
+            <option value="DebitNote">@L["Debit notes"]</option>
+          </select>
+        </label>
+        <label class="fn-field">@L["Status"]
+          <select id="fn-filter-status" class="mud-input-slot" value="@(_filterStatus?.ToString() ?? "")" @onchange="FilterStatusAsync">
+            <option value="">@L["Any status"]</option>
+            <option value="Draft">@L["Draft"]</option>
+            <option value="Approved">@L["Approved"]</option>
+            <option value="Posted">@L["Posted"]</option>
+          </select>
+        </label>
+      </div>
+      @if (_items.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body1">@L["No bills yet."]</p>
+      }
+      else
+      {
+        <table class="fn-table">
+          <thead><tr><th>@L["Date"]</th><th>@L["Number"]</th><th>@L["Supplier"]</th><th>@L["Due date"]</th><th>@L["Total"]</th><th>@L["Status"]</th></tr></thead>
+          <tbody>
+            @foreach (var d in _items)
+            {
+              <tr data-document="@d.Id">
+                <td><bdi dir="ltr">@d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-open-document" @onclick="() => OpenAsync(d.Id)" disabled="@Busy">
+                    @if (d.Number is null)
+                    {
+                      @(d.Kind == PurchaseKind.Bill ? L["Draft bill"] : L["Draft debit note"])
+                    }
+                    else
+                    {
+                      <bdi dir="ltr">@d.Number</bdi>
+                    }
+                  </button>
+                </td>
+                <td dir="auto">@Name(d.PartyNameEn, d.PartyNameAr)</td>
+                <td><bdi dir="ltr">@d.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td><bdi dir="ltr">@(d.Kind == PurchaseKind.DebitNote ? "-" : "")@Money(d.Gross) @d.Currency</bdi></td>
+                <td class="fn-muted">@L[d.Status.ToString()]</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (_total > PageSize)
+        {
+          <div class="fn-pager">
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(Busy || _skip == 0)" @onclick="() => PageAsync(-PageSize)">@L["Newer"]</button>
+            <span class="fn-muted"><bdi dir="ltr">@(_skip + 1)-@(_skip + _items.Count) / @_total</bdi></span>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" disabled="@(Busy || _skip + PageSize >= _total)" @onclick="() => PageAsync(PageSize)">@L["Older"]</button>
+          </div>
+        }
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr, string BaseCurrency);
+  private sealed record Currency(string Code, int Decimals);
+
+  private const int PageSize = 20;
+
+  private List<Company> _companies = [];
+  private List<Currency> _currencies = [];
+  private string _company = "";
+  private bool _loaded;
+  private int _decimals = 2;
+
+  private List<PurchaseSummaryDto> _items = [];
+  private int _total;
+  private int _skip;
+  private PurchaseKind? _filterKind;
+  private PurchaseStatus? _filterStatus;
+
+  private List<AccountDto> _accounts = [];
+  private List<TaxChoiceDto> _taxes = [];
+  private List<SupplierDto> _suppliers = [];
+  private List<PurchaseSummaryDto> _bills = [];
+  private IReadOnlyDictionary<string, IReadOnlyList<DocumentListItem>> _lists = new Dictionary<string, IReadOnlyList<DocumentListItem>>();
+
+  private bool _open;
+  private PurchaseDto? _doc;
+  private PurchaseKind _kind;
+  private int _originalId;
+  private string _party = "";
+  private DateOnly _date;
+  private DateOnly? _due;
+  private string _term = "";
+  private string _reference = "";
+  private string _supplierNumber = "";
+  private string _notes = "";
+  private IReadOnlyList<DocumentLine> _rows = [];
+  private MudTailLinesGrid? _grid;
+  private int _key;
+  private bool _confirmDelete;
+
+  private bool Editable => _doc is null || _doc.Status == PurchaseStatus.Draft;
+
+  private string Money(decimal value) => value.ToString("N" + _decimals, CultureInfo.InvariantCulture);
+
+  private IReadOnlyList<DocumentColumn> Columns =>
+  [
+    new() { Key = "description", Title = L["Description"], Type = DocumentColumnType.Text, Required = true },
+    new() { Key = "quantity", Title = L["Quantity"], Role = DocumentColumnRole.Quantity, Required = true },
+    new() { Key = "price", Title = L["Price"], Role = DocumentColumnRole.Price, Required = true },
+    new() { Key = "discount", Title = L["Discount %"], Role = DocumentColumnRole.Discount },
+    new() { Key = "tax", Title = L["Tax"], Role = DocumentColumnRole.Tax, List = "tax" },
+    new() { Key = "account", Title = L["Expense account"], Type = DocumentColumnType.Code, List = "expense", ShowName = true, Required = true },
+    new() { Key = "net", Title = L["Net"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Net },
+    new() { Key = "taxAmount", Title = L["Tax amount"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Tax },
+    new() { Key = "total", Title = L["Total"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Gross },
+  ];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      // MasterData's own lists, read as JSON: this module does not reference that module's client.
+      var masterData = HttpClients.CreateClient(HttpClientNames.WebApi);
+      _companies = await masterData.GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _currencies = await masterData.GetFromJsonAsync<List<Currency>>("api/erp-masterdata/currencies") ?? [];
+    });
+    _company = _companies.FirstOrDefault()?.Code ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length > 0)
+    {
+      var currency = _companies.FirstOrDefault(c => c.Code == _company)?.BaseCurrency;
+      _decimals = _currencies.FirstOrDefault(c => c.Code == currency)?.Decimals ?? 2;
+      await RunAsync(async () =>
+      {
+        _accounts = [.. await Api.ListAccountsAsync(_company)];
+        _taxes = [.. await Api.PurchaseTaxCodesAsync()];
+        BuildLists();
+        await ListAsync();
+      });
+    }
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private void BuildLists()
+  {
+    _lists = new Dictionary<string, IReadOnlyList<DocumentListItem>>
+    {
+      ["tax"] = [.. _taxes.Select(t => new DocumentListItem(t.Code, Name(t.NameEn, t.NameAr),
+        new Dictionary<string, string> { ["rate"] = t.Rate.ToString(CultureInfo.InvariantCulture) }))],
+      ["expense"] = [.. _accounts.Where(a => a.Type is AccountType.Expense or AccountType.Asset && !a.IsGroup && a.IsActive)
+        .Select(a => new DocumentListItem(a.Code, Name(a.NameEn, a.NameAr)))],
+    };
+  }
+
+  private async Task ListAsync()
+  {
+    var page = await Api.ListPurchasesAsync(_company, _filterKind, _filterStatus, null, _skip, PageSize);
+    (_items, _total) = ([.. page.Items], page.Total);
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_items, _total, _skip) = ([], 0, 0);
+    Close();
+    await LoadAsync();
+  }
+
+  private Task FilterKindAsync(ChangeEventArgs e)
+  {
+    _filterKind = Enum.TryParse<PurchaseKind>(e.Value?.ToString(), out var kind) ? kind : null;
+    _skip = 0;
+    return RunAsync(ListAsync);
+  }
+
+  private Task FilterStatusAsync(ChangeEventArgs e)
+  {
+    _filterStatus = Enum.TryParse<PurchaseStatus>(e.Value?.ToString(), out var status) ? status : null;
+    _skip = 0;
+    return RunAsync(ListAsync);
+  }
+
+  private Task PageAsync(int by)
+  {
+    _skip = Math.Max(0, _skip + by);
+    return RunAsync(ListAsync);
+  }
+
+  private async Task StartNewAsync(PurchaseKind kind)
+  {
+    if (kind == PurchaseKind.DebitNote)
+    {
+      // A debit note takes back from a posted bill: the newest hundred are offered.
+      await RunAsync(async () => _bills = [.. (await Api.ListPurchasesAsync(_company, PurchaseKind.Bill, PurchaseStatus.Posted, null, 0, 100)).Items]);
+      if (Error is not null) return;
+    }
+    Show(null, kind);
+  }
+
+  private Task OpenAsync(int id) => RunAsync(async () => Show(await Api.GetPurchaseAsync(_company, id), null));
+
+  /// <summary>Puts a document, or a new one, on the page.</summary>
+  private void Show(PurchaseDto? doc, PurchaseKind? newKind)
+  {
+    (_doc, _open, _confirmDelete) = (doc, true, false);
+    _kind = doc?.Kind ?? newKind ?? PurchaseKind.Bill;
+    _originalId = doc?.OriginalId ?? 0;
+    _party = doc?.PartyCode ?? "";
+    _date = doc?.Date ?? DateOnly.FromDateTime(DateTime.Today);
+    _due = doc?.DueDate;
+    _term = doc?.PaymentTermCode ?? "";
+    _reference = doc?.Reference ?? "";
+    _supplierNumber = doc?.SupplierNumber ?? "";
+    _notes = doc?.Notes ?? "";
+    _rows = doc is null ? [] : [.. doc.Lines.Select(Row)];
+    _key++;
+  }
+
+  private static DocumentLine Row(PurchaseLineDto l) =>
+    new DocumentLine { Id = l.LineNumber.ToString(CultureInfo.InvariantCulture) }
+      .With("description", l.Description)
+      .With("quantity", l.Quantity.ToString("0.####", CultureInfo.InvariantCulture))
+      .With("price", l.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture))
+      .With("discount", l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture))
+      .With("tax", l.TaxCode)
+      .With("account", l.ExpenseAccount);
+
+  private static List<PurchaseLineInput> ToInput(IEnumerable<DocumentLine> rows) =>
+  [
+    .. rows.Select(r => new PurchaseLineInput
+    {
+      Description = r.Text("description"),
+      Quantity = r.Decimal("quantity"),
+      UnitPrice = r.Decimal("price"),
+      DiscountPercent = r.Decimal("discount"),
+      TaxCode = r.Text("tax").Length == 0 ? null : r.Text("tax"),
+      ExpenseAccount = r.Text("account")
+    })
+  ];
+
+  private void Close() => (_open, _doc) = (false, null);
+
+  private async Task SearchSuppliersAsync(ChangeEventArgs e)
+  {
+    _party = e.Value?.ToString() ?? "";
+    if (_party.Length == 0 || _suppliers.Any(c => c.Code == _party.Trim().ToUpperInvariant())) return;
+    await RunAsync(async () => _suppliers = [.. await Api.PurchaseSuppliersAsync(_party, 20)], toast: false);
+    Error = null;
+  }
+
+  private async Task ChooseOriginal(ChangeEventArgs e)
+  {
+    _originalId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
+    if (_bills.FirstOrDefault(i => i.Id == _originalId) is { } bill) _party = bill.PartyCode;
+    await Task.CompletedTask;
+  }
+
+  private async Task SaveDraftAsync(IReadOnlyList<DocumentLine> rows)
+  {
+    var lines = ToInput(rows);
+    var party = _party.Trim();
+    var term = _term.Trim().Length == 0 ? null : _term.Trim();
+    _doc = _doc is null
+      ? await Api.CreatePurchaseAsync(_company, new PurchaseInput
+      {
+        Kind = _kind, PartyCode = party, SupplierNumber = _supplierNumber, Date = _date, DueDate = _due, PaymentTermCode = term, Reference = _reference, Notes = _notes,
+        OriginalId = _kind == PurchaseKind.DebitNote && _originalId > 0 ? _originalId : null, Lines = lines
+      })
+      : await Api.UpdatePurchaseAsync(_company, _doc.Id, new PurchaseEdit
+      {
+        Version = _doc.Version, PartyCode = party, SupplierNumber = _supplierNumber, Date = _date, DueDate = _due, PaymentTermCode = term, Reference = _reference,
+        Notes = _notes, Lines = lines
+      });
+    // What the server worked out (the due date, the rounding) replaces what was typed.
+    Show(_doc, null);
+  }
+
+  /// <summary>Ctrl+S or the grid's own Save: the grid knows its lines, the page its header.</summary>
+  private async Task SaveFromGridAsync(DocumentLines lines)
+  {
+    var saved = await RunAsync(() => SaveDraftAsync(lines.Rows), then: ListAsync, toast: false);
+    if (_grid is null) return;
+    if (saved) await _grid.MarkSavedAsync();
+    else await _grid.ShowMessageAsync(Error ?? "");
+  }
+
+  private async Task<bool> SaveCurrentAsync()
+  {
+    if (_grid is null) return false;
+    var rows = await _grid.GetRowsAsync();
+    return await RunAsync(() => SaveDraftAsync(rows), then: ListAsync);
+  }
+
+  private async Task SaveButtonAsync()
+  {
+    if (await SaveCurrentAsync()) await MudTail.ToastAsync(L["Saved."], "success");
+  }
+
+  private async Task ApproveAsync()
+  {
+    if (!await SaveCurrentAsync() || _doc is not { } saved) return;
+    await RunAsync(async () =>
+    {
+      Show(await Api.ApprovePurchaseAsync(_company, saved.Id, new VersionRequest { Version = saved.Version }), null);
+      await MudTail.ToastAsync(L["Approved."], "success");
+    }, then: ListAsync);
+  }
+
+  private Task ReturnAsync() => RunAsync(async () =>
+  {
+    Show(await Api.ReturnPurchaseToDraftAsync(_company, _doc!.Id, new VersionRequest { Version = _doc.Version }), null);
+  }, then: ListAsync);
+
+  private Task PostAsync() => RunAsync(async () =>
+  {
+    Show(await Api.PostPurchaseAsync(_company, _doc!.Id, new VersionRequest { Version = _doc.Version }), null);
+    await MudTail.ToastAsync(L["Posted as {0}.", _doc?.Number ?? ""], "success");
+  }, then: ListAsync);
+
+  private async Task DeleteAsync()
+  {
+    if (_doc is not { Status: PurchaseStatus.Draft } draft) return;
+    if (!_confirmDelete) { _confirmDelete = true; return; }
+    await RunAsync(async () =>
+    {
+      await Api.DeletePurchaseAsync(_company, draft.Id, draft.Version);
+      await MudTail.ToastAsync(L["Removed."], "success");
+      Close();
+    }, then: ListAsync);
+  }
+
+  private async Task DebitThisAsync()
+  {
+    if (_doc is not { Kind: PurchaseKind.Bill } bill) return;
+    await RunAsync(async () => _bills = [.. (await Api.ListPurchasesAsync(_company, PurchaseKind.Bill, PurchaseStatus.Posted, null, 0, 100)).Items]);
+    if (Error is not null) return;
+    Show(null, PurchaseKind.DebitNote);
+    _originalId = bill.Id;
+    _party = bill.PartyCode;
+  }
+}
