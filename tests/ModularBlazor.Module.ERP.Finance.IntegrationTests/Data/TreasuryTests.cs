@@ -19,6 +19,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Banking;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
 
@@ -92,6 +93,9 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
         public UnmatchLineHandler UnmatchLine => new(new EfRepository<BankStatement>(context), Views);
         public EntryFromLineHandler EntryFromLine => new(new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), new EfRepository<Account>(context),
             new EfRepository<JournalEntry>(context), Companies, Views, Access);
+
+        public CreateClosingEntryHandler CloseYear => new(new EfRepository<FiscalYear>(context), new EfRepository<Account>(context), new EfRepository<JournalEntry>(context),
+            new LedgerData(context), Companies, Access);
 
         public OpenItems Open => new(context);
         public TreasuryInputs Inputs => new(new Masters(), new Masters(), new EfRepository<BankAccount>(context), Open);

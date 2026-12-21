@@ -11,7 +11,8 @@ public sealed record LedgerLine(DateOnly Date, int EntryId, string Number, strin
 /// <param name="BeforePage">Debit minus credit of the range's lines that come before the page.</param>
 public sealed record LedgerPage(AccountSums Sums, int Count, decimal BeforePage, IReadOnlyList<LedgerLine> Lines);
 
-public sealed record ReportFilter(string CompanyCode, DateOnly From, DateOnly To, DateOnly YearStart, string? CostCentre);
+/// <param name="ExcludeClosing">Leave out year-end closing entries, so a year's profit and loss still show after it is closed.</param>
+public sealed record ReportFilter(string CompanyCode, DateOnly From, DateOnly To, DateOnly YearStart, string? CostCentre, bool ExcludeClosing = false);
 
 /// <summary>Reads posted entries only. Lines are ordered by date, entry number and line.</summary>
 public interface ILedgerData

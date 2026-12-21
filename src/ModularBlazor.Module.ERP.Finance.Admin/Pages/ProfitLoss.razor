@@ -1,0 +1,49 @@
+@page "/erp-finance/profit-loss"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Profit and loss"]" />
+
+<div class="mud-container fn-page">
+  <ReportFilters OnChanged="LoadAsync" />
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_report is not null && _selection is not null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <ExportButton About="_selection" Export="ExportAsync" />
+      <StatementSections Sections="_report.Sections" CurrentLabel="@Range(_report.From, _report.To)" PreviousLabel="@Range(_report.PreviousFrom, _report.PreviousTo)">
+        <Footer>
+          <tr class="fn-totals fn-net">
+            <th>@L["Net profit"]</th>
+            <td class="fn-num">@StatementSections.Money(_report.Net)</td><td class="fn-num">@StatementSections.Money(_report.PreviousNet)</td>
+            <td class="fn-num">@StatementSections.Money(_report.Net - _report.PreviousNet)</td><td class="fn-num">@StatementSections.Percent(_report.Net, _report.PreviousNet)</td>
+          </tr>
+        </Footer>
+      </StatementSections>
+      <p class="mud-typography mud-typography-body2 fn-muted">@L["Year-end closing entries are left out, so a closed year still shows what it earned."]</p>
+    </section>
+  }
+</div>
+
+@code {
+  private ProfitLossDto? _report;
+  private ReportSelection? _selection;
+
+  private static string Range(DateOnly from, DateOnly to) => $"{ReportSelection.Iso(from)} - {ReportSelection.Iso(to)}";
+
+  private async Task LoadAsync(ReportSelection selection)
+  {
+    (_selection, _report) = (selection, null);
+    await RunAsync(async () =>
+    {
+      var report = await Api.GetProfitLossAsync(selection.Company, selection.From, selection.To);
+      if (selection == _selection) _report = report;
+    });
+  }
+
+  private Task<ExportDto> ExportAsync(FinanceClient api, bool arabic) => api.ExportProfitLossAsync(_selection!.Company, _selection.From, _selection.To, arabic);
+}

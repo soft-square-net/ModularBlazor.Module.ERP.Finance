@@ -21,6 +21,7 @@ public sealed class LedgerData(FinanceDbContext db) : ILedgerData
     private IQueryable<Row> Upto(ReportFilter filter)
     {
         var rows = Posted(filter.CompanyCode).Where(r => r.Entry.Date <= filter.To);
+        if (filter.ExcludeClosing) rows = rows.Where(r => r.Entry.SourceType != JournalEntry.YearEndClosing);
         return filter.CostCentre is { } costCentre ? rows.Where(r => r.Line.CostCentre == costCentre) : rows;
     }
 

@@ -82,6 +82,9 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
 
     public bool IsDocumentEntry => SourceType is not null;
 
+    /// <summary>The source type of the entry that moves a year's revenue and expense to equity: profit and loss leave it out.</summary>
+    public const string YearEndClosing = "year-end-closing";
+
     public decimal Total => _lines.Sum(l => l.Debit);
 
     public static JournalEntry Create(string companyCode, string currency, DateOnly date, string? description, IReadOnlyList<LineInput> lines, string? user,
@@ -226,4 +229,11 @@ public sealed class DraftsInRangeSpec : Specification<JournalEntry>
 {
     public DraftsInRangeSpec(string companyCode, DateOnly from, DateOnly to) =>
         Query.Where(e => e.CompanyCode == companyCode && e.Status == EntryStatus.Draft && e.Date >= from && e.Date <= to);
+}
+
+/// <summary>The year-end closing entry of a fiscal year, in any status.</summary>
+public sealed class ClosingEntrySpec : SingleResultSpecification<JournalEntry>
+{
+    public ClosingEntrySpec(string companyCode, int fiscalYearId) =>
+        Query.Where(e => e.CompanyCode == companyCode && e.SourceType == JournalEntry.YearEndClosing && e.SourceId == fiscalYearId);
 }

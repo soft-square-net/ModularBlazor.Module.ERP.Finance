@@ -145,6 +145,8 @@ public sealed class ReverseEntryHandler(
             if (await entries.FirstOrDefaultAsync(new JournalEntrySpec(command.Company.ToUpperInvariant(), command.Id), token) is not { } entry)
                 return Result<EntryDto>.NotFound("There is no such entry.");
             if (entry.Version != command.Version) return Result<EntryDto>.Conflict(Stale.Message("The entry"));
+            if (entry.SourceType == JournalEntry.YearEndClosing)
+                return Result<EntryDto>.Conflict($"{entry.Number} closes a year and is not reversed.");
             if (entry.IsDocumentEntry)
                 return Result<EntryDto>.Conflict($"{entry.Number} was made by a document; take it back with a credit note.");
 

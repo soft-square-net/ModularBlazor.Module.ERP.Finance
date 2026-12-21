@@ -273,6 +273,25 @@ The mirror of customer invoices, for what the company buys: draft, **approved**,
 - Limits: one ledger line to one statement line (a bank deposit of several receipts needs a combining entry first);
   amounts are in the company's currency.
 
+## Balance sheet, profit and loss, and year-end closing
+
+- **Balance sheet** (`/erp-finance/balance-sheet`) on a date, and **profit and loss** (`/erp-finance/profit-loss`) over a
+  range (both read with `erp-finance.journal.read`). They follow the chart: the account types give the sections and the
+  group accounts give the subtotals, so there is no separate report layout to maintain. Accounts with nothing in either
+  column are left out. Each shows the same date, or the same range, **one year earlier** beside it, with the change and
+  the change in percent. Both export to Excel in Arabic or English.
+- The balance sheet has assets equal to liabilities plus equity; revenue and expense that no closing entry has moved yet
+  show as one row in equity ("Profit or loss not yet closed"), so it balances before and after a year is closed. A
+  warning shows if it ever does not.
+- **Year-end closing** (on the Fiscal periods screen): Make the closing entry creates a **draft** entry dated the year's last
+  day. It debits each revenue account and credits each expense account for the year's balance, with the difference on the
+  retained earnings account you name (an active equity account that takes entries). Review it and post it in the journal
+  (`erp-finance.journal.post`). One closing entry per year; a draft can be removed and made again. Profit and loss leave
+  the closing entry out, so a closed year still shows what it earned; the trial balance includes it. A posted closing
+  entry is not reversed.
+- Limits: cost centres are not carried onto the closing entry; the screens are plain tables; amounts are in the company's
+  currency.
+
 ## MasterData
 
 Companies belong to `ModularBlazor.Module.ERP.MasterData`, so install it first. Finance keeps a copy of each company it

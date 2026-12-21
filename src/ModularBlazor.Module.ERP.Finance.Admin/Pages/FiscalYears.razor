@@ -163,6 +163,21 @@
       }
     </section>
 
+    <section class="mud-paper mud-elevation-1 fn-card fn-closing">
+      <h2 class="mud-typography mud-typography-h6">@L["Year-end closing"]</h2>
+      <p class="mud-typography mud-typography-body2 fn-muted">@L["Makes a draft entry that moves the year's revenue and expense to retained earnings. Review it and post it in the journal."]</p>
+      <form class="fn-closing-form" @onsubmit="CloseYearAsync" @onsubmit:preventDefault>
+        <label class="fn-field">@L["Retained earnings account"]
+          <input id="fn-retained" class="mud-input-slot" dir="ltr" required value="@_retained" @onchange="e => _retained = e.Value?.ToString()?.Trim() ?? string.Empty" />
+        </label>
+        <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium fn-make-closing" disabled="@Busy">@L["Make the closing entry"]</button>
+      </form>
+      @if (_closingEntryId is { } entryId)
+      {
+        <p class="mud-typography mud-typography-body2 fn-closing-made">@L["The draft entry is in the journal."] <a class="mud-link" href="@($"erp-finance/journal?entry={entryId}")">@L["Open it"]</a></p>
+      }
+    </section>
+
     <div class="fn-row-actions">
       <button type="button" id="fn-remove-year" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="RemoveAsync" disabled="@Busy">@(_confirmRemove ? L["Press again to remove"] : L["Remove the year {0}", year.Code])</button>
     </div>
@@ -195,6 +210,8 @@
   private int _problemPeriod;
   private readonly Dictionary<string, string> _prefixes = [];
   private bool _confirmRemove;
+  private string _retained = "";
+  private int? _closingEntryId;
   private bool _loaded;
 
   private FiscalYearDto? Year => _years.FirstOrDefault(y => y.Code == _code);
@@ -334,4 +351,11 @@
       Reset();
     }, then: LoadAsync);
   }
+
+  private Task CloseYearAsync() => RunAsync(async () =>
+  {
+    var entry = await Api.CreateClosingEntryAsync(_company, _code, new ClosingRequest { RetainedEarningsAccount = _retained });
+    _closingEntryId = entry.Id;
+    await MudTail.ToastAsync(L["The closing entry is drafted."], "success");
+  });
 }

@@ -1,0 +1,43 @@
+@page "/erp-finance/balance-sheet"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Balance sheet"]" />
+
+<div class="mud-container fn-page">
+  <ReportFilters OnChanged="LoadAsync" SingleDate="true" />
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_report is not null && _selection is not null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <ExportButton About="_selection" Export="ExportAsync" />
+      @if (!_report.Balanced)
+      {
+        <p class="mud-typography mud-typography-body2 fn-error fn-unbalanced" role="alert">@L["Assets differ from liabilities plus equity: check the entries."]</p>
+      }
+      <StatementSections Sections="_report.Sections" CurrentLabel="@ReportSelection.Iso(_report.AsOf)" PreviousLabel="@ReportSelection.Iso(_report.PreviousAsOf)" />
+      <p class="mud-typography mud-typography-body2 fn-muted">@L["Revenue and expense of years that no closing entry has moved yet are shown in equity."]</p>
+    </section>
+  }
+</div>
+
+@code {
+  private BalanceSheetDto? _report;
+  private ReportSelection? _selection;
+
+  private async Task LoadAsync(ReportSelection selection)
+  {
+    (_selection, _report) = (selection, null);
+    await RunAsync(async () =>
+    {
+      var report = await Api.GetBalanceSheetAsync(selection.Company, selection.To);
+      if (selection == _selection) _report = report;
+    });
+  }
+
+  private Task<ExportDto> ExportAsync(FinanceClient api, bool arabic) => api.ExportBalanceSheetAsync(_selection!.Company, _selection.To, arabic);
+}

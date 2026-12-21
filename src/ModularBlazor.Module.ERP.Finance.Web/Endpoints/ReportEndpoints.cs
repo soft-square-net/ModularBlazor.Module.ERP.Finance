@@ -1,16 +1,30 @@
 using Ardalis.Result;
+using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 
 namespace ModularBlazor.Module.ERP.Finance.Web.Endpoints;
 
 public static class ReportEndpoints
 {
+    public sealed record ClosingRequest(string RetainedEarningsAccount);
+
     public static void Map(IEndpointRouteBuilder group)
     {
         group.MapGet("/{company}/trial-balance", TrialBalanceAsync).RequirePermission(FinancePermissions.JournalRead).WithName("Finance_GetTrialBalance");
         group.MapGet("/{company}/trial-balance/export", ExportTrialBalanceAsync).RequirePermission(FinancePermissions.JournalRead).WithName("Finance_ExportTrialBalance");
         group.MapGet("/{company}/ledger/{account}", LedgerAsync).RequirePermission(FinancePermissions.JournalRead).WithName("Finance_GetLedger");
         group.MapGet("/{company}/ledger/{account}/export", ExportLedgerAsync).RequirePermission(FinancePermissions.JournalRead).WithName("Finance_ExportLedger");
+
+        group.MapGet("/{company}/balance-sheet", (string company, DateOnly asOf, FinancialStatements statements, CancellationToken ct) => BalanceSheetAsync(company, asOf, statements, ct))
+            .RequirePermission(FinancePermissions.JournalRead).WithName("Finance_GetBalanceSheet");
+        group.MapGet("/{company}/balance-sheet/export", (string company, DateOnly asOf, FinancialStatements statements, CancellationToken ct, bool arabic = false) => ExportBalanceSheetAsync(company, asOf, arabic, statements, ct))
+            .RequirePermission(FinancePermissions.JournalRead).WithName("Finance_ExportBalanceSheet");
+        group.MapGet("/{company}/profit-loss", (string company, DateOnly from, DateOnly to, FinancialStatements statements, CancellationToken ct) => ProfitLossAsync(company, from, to, statements, ct))
+            .RequirePermission(FinancePermissions.JournalRead).WithName("Finance_GetProfitLoss");
+        group.MapGet("/{company}/profit-loss/export", (string company, DateOnly from, DateOnly to, FinancialStatements statements, CancellationToken ct, bool arabic = false) => ExportProfitLossAsync(company, from, to, arabic, statements, ct))
+            .RequirePermission(FinancePermissions.JournalRead).WithName("Finance_ExportProfitLoss");
+        group.MapPost("/{company}/closing-entry/{year}", (string company, string year, ClosingRequest b, ISender sender, CancellationToken ct) => ClosingAsync(company, year, b, sender, ct))
+            .RequirePermission(FinancePermissions.JournalWrite).WithName("Finance_CreateClosingEntry");
 
         // Customers are read with the sales permission, suppliers with the purchases one.
         group.MapGet("/{company}/ageing/customers", (string company, DateOnly asOf, Subledgers subledgers, CancellationToken ct) => AgeingAsync(company, Subledgers.Customers, asOf, subledgers, ct))
@@ -85,4 +99,27 @@ public static class ReportEndpoints
         return (report.IsSuccess ? Result<ExportDto>.Success(ReportExports.Statement(company.ToUpperInvariant(), report.Value, arabic))
             : report.As<StatementDto, ExportDto>()).ToOkResult();
     }
+
+    private static async Task<Results<Ok<BalanceSheetDto>, ProblemHttpResult>> BalanceSheetAsync(string company, DateOnly asOf, FinancialStatements statements, CancellationToken ct) =>
+        (await statements.BalanceSheetAsync(company, asOf, ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportBalanceSheetAsync(string company, DateOnly asOf, bool arabic, FinancialStatements statements, CancellationToken ct)
+    {
+        var report = await statements.BalanceSheetAsync(company, asOf, ct);
+        return (report.IsSuccess ? Result<ExportDto>.Success(ReportExports.BalanceSheet(company.ToUpperInvariant(), report.Value, arabic))
+            : report.As<BalanceSheetDto, ExportDto>()).ToOkResult();
+    }
+
+    private static async Task<Results<Ok<ProfitLossDto>, ProblemHttpResult>> ProfitLossAsync(string company, DateOnly from, DateOnly to, FinancialStatements statements, CancellationToken ct) =>
+        (await statements.ProfitLossAsync(company, from, to, ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ExportDto>, ProblemHttpResult>> ExportProfitLossAsync(string company, DateOnly from, DateOnly to, bool arabic, FinancialStatements statements, CancellationToken ct)
+    {
+        var report = await statements.ProfitLossAsync(company, from, to, ct);
+        return (report.IsSuccess ? Result<ExportDto>.Success(ReportExports.ProfitLoss(company.ToUpperInvariant(), report.Value, arabic))
+            : report.As<ProfitLossDto, ExportDto>()).ToOkResult();
+    }
+
+    private static async Task<Results<Ok<EntryDto>, ProblemHttpResult>> ClosingAsync(string company, string year, ClosingRequest b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CreateClosingEntryCommand(company, year, b.RetainedEarningsAccount), ct)).ToOkResult();
 }

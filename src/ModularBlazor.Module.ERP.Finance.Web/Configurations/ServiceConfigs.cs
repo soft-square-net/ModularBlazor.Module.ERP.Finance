@@ -26,6 +26,7 @@ public static class ServiceConfigs
         services.AddScoped<Poster>();
         services.AddScoped<Reports>();
         services.AddScoped<Subledgers>();
+        services.AddScoped<FinancialStatements>();
         services.AddScoped<StatementViews>();
         services.AddScoped<CloseChecks>();
         services.AddScoped<RequestProcessor>();

@@ -1,0 +1,64 @@
+@inherits FinancePageBase
+
+@* The sections of a balance sheet or a profit and loss: the chart's tree, this period beside the same one a year earlier. *@
+
+<div class="fn-scroll">
+  <table class="fn-table fn-statement">
+    <thead>
+      <tr>
+        <th>@L["Account"]</th><th class="fn-num">@CurrentLabel</th><th class="fn-num">@PreviousLabel</th><th class="fn-num">@L["Change"]</th><th class="fn-num">@L["Change %"]</th>
+      </tr>
+    </thead>
+    @foreach (var section in Sections)
+    {
+      <tbody data-section="@section.Key">
+        <tr class="fn-section"><th colspan="5">@Title(section.Key)</th></tr>
+        @foreach (var r in section.Rows)
+        {
+          <tr data-account="@r.Account" class="@(r.IsGroup ? "fn-group" : null)">
+            <td style="@($"padding-inline-start: {r.Level * 1.25 + 0.5}rem")">@(r.Account.Length > 0 ? $"{r.Account} - {Name(r.NameEn, r.NameAr)}" : Name(r.NameEn, r.NameAr))</td>
+            <td class="fn-num">@Money(r.Current)</td><td class="fn-num">@Money(r.Previous)</td>
+            <td class="fn-num">@Money(r.Current - r.Previous)</td><td class="fn-num">@Percent(r.Current, r.Previous)</td>
+          </tr>
+        }
+        <tr class="fn-totals" data-total="@section.Key">
+          <th>@L["Total"]</th>
+          <td class="fn-num">@Money(section.Current)</td><td class="fn-num">@Money(section.Previous)</td>
+          <td class="fn-num">@Money(section.Current - section.Previous)</td><td class="fn-num">@Percent(section.Current, section.Previous)</td>
+        </tr>
+      </tbody>
+    }
+    @if (Footer is not null)
+    {
+      <tfoot>@Footer</tfoot>
+    }
+  </table>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public IReadOnlyList<StatementSection> Sections { get; set; } = [];
+  [Parameter, EditorRequired] public string CurrentLabel { get; set; } = "";
+  [Parameter, EditorRequired] public string PreviousLabel { get; set; } = "";
+  [Parameter] public RenderFragment? Footer { get; set; }
+
+  private string Title(string key) => key switch
+  {
+    "assets" => L["Assets"],
+    "liabilities" => L["Liabilities"],
+    "equity" => L["Equity"],
+    "revenue" => L["Revenue"],
+    _ => L["Expenses"]
+  };
+
+  internal static RenderFragment Money(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+
+  /// <summary>The change against a year earlier; none where there was nothing to compare with.</summary>
+  internal static string Percent(decimal current, decimal previous) =>
+    previous == 0 ? "" : $"{Math.Round((current - previous) / Math.Abs(previous) * 100, 1, MidpointRounding.AwayFromZero):0.#}%";
+}

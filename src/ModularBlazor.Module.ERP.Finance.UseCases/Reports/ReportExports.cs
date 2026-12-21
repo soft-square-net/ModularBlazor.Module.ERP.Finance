@@ -86,4 +86,56 @@ public static class ReportExports
         rows.Add([null, null, T("Total", "الإجمالي"), null, report.Debit, report.Credit, report.Closing, null]);
         return new ExportDto($"statement-{company}-{report.PartyCode}-{report.From:yyyyMMdd}-{report.To:yyyyMMdd}.xlsx", SheetWriter.Write(rows, arabic));
     }
+
+    private static decimal? Percent(decimal current, decimal previous) => previous == 0 ? null : Math.Round((current - previous) / Math.Abs(previous) * 100, 1, MidpointRounding.AwayFromZero);
+
+    private static List<object?[]> Sections(IReadOnlyList<StatementSection> sections, bool arabic, Func<string, string> title)
+    {
+        string T(string en, string ar) => arabic ? ar : en;
+        var rows = new List<object?[]>();
+        foreach (var section in sections)
+        {
+            rows.Add([title(section.Key)]);
+            rows.AddRange(section.Rows.Select(r => new object?[]
+            {
+                r.Account, new string(' ', r.Level * 2) + (arabic ? r.NameAr : r.NameEn), r.Current, r.Previous, r.Current - r.Previous, Percent(r.Current, r.Previous)
+            }));
+            rows.Add([null, T("Total", "الإجمالي"), section.Current, section.Previous, section.Current - section.Previous, Percent(section.Current, section.Previous)]);
+        }
+        return rows;
+    }
+
+    private static string SectionTitle(string key, bool arabic) => key switch
+    {
+        "assets" => arabic ? "الأصول" : "Assets",
+        "liabilities" => arabic ? "الخصوم" : "Liabilities",
+        "equity" => arabic ? "حقوق الملكية" : "Equity",
+        "revenue" => arabic ? "الإيرادات" : "Revenue",
+        _ => arabic ? "المصروفات" : "Expenses"
+    };
+
+    public static ExportDto BalanceSheet(string company, BalanceSheetDto report, bool arabic)
+    {
+        string T(string en, string ar) => arabic ? ar : en;
+        var rows = new List<object?[]>
+        {
+            new object?[] { T("Balance sheet", "الميزانية العمومية"), null, report.AsOf, report.PreviousAsOf },
+            new object?[] { T("Account", "الحساب"), T("Name", "الاسم"), T("Current", "الحالي"), T("A year earlier", "قبل سنة"), T("Change", "التغيير"), T("Change %", "التغيير %") }
+        };
+        rows.AddRange(Sections(report.Sections, arabic, k => SectionTitle(k, arabic)));
+        return new ExportDto($"balance-sheet-{company}-{report.AsOf:yyyyMMdd}.xlsx", SheetWriter.Write(rows, arabic));
+    }
+
+    public static ExportDto ProfitLoss(string company, ProfitLossDto report, bool arabic)
+    {
+        string T(string en, string ar) => arabic ? ar : en;
+        var rows = new List<object?[]>
+        {
+            new object?[] { T("Profit and loss", "قائمة الدخل"), null, $"{report.From:yyyy-MM-dd} - {report.To:yyyy-MM-dd}", $"{report.PreviousFrom:yyyy-MM-dd} - {report.PreviousTo:yyyy-MM-dd}" },
+            new object?[] { T("Account", "الحساب"), T("Name", "الاسم"), T("Current", "الحالي"), T("A year earlier", "قبل سنة"), T("Change", "التغيير"), T("Change %", "التغيير %") }
+        };
+        rows.AddRange(Sections(report.Sections, arabic, k => SectionTitle(k, arabic)));
+        rows.Add([null, T("Net profit", "صافي الربح"), report.Net, report.PreviousNet, report.Net - report.PreviousNet, Percent(report.Net, report.PreviousNet)]);
+        return new ExportDto($"profit-loss-{company}-{report.From:yyyyMMdd}-{report.To:yyyyMMdd}.xlsx", SheetWriter.Write(rows, arabic));
+    }
 }
