@@ -1,0 +1,51 @@
+using ModularBlazor.Module.ERP.Finance.Admin.Pages;
+
+namespace ModularBlazor.Module.ERP.Finance.Admin.Tests;
+
+public sealed class ReconciliationPageTests : FinanceTestContext
+{
+    private const string Banks = """
+        [ { "code": "CIB", "nameEn": "CIB current", "nameAr": "البنك التجاري", "kind": "Bank", "accountCode": "1101", "accountNumber": "EG12", "isActive": true, "version": 1 },
+          { "code": "BOX", "nameEn": "Cash box", "nameAr": "خزينة", "kind": "Cash", "accountCode": "1102", "accountNumber": null, "isActive": true, "version": 1 } ]
+        """;
+
+    private const string Summary = """{ "id": 7, "bankAccountCode": "CIB", "fileName": "march.csv", "from": "2027-03-16", "to": "2027-03-17", "importedAt": "2027-03-20T10:00:00+00:00", "lines": 2, "matched": 0, "net": 45, "version": 1 }""";
+
+    private const string Detail = $$"""
+        { "summary": {{Summary}},
+          "lines": [
+            { "lineNumber": 1, "date": "2027-03-16", "description": "Transfer Nile", "reference": "R1", "amount": 50, "status": "open", "match": null, "pendingEntryId": null, "suggestedLineId": 11 },
+            { "lineNumber": 2, "date": "2027-03-17", "description": "Bank fee", "reference": null, "amount": -5, "status": "open", "match": null, "pendingEntryId": null, "suggestedLineId": null } ],
+          "candidates": [ { "lineId": 11, "entryId": 3, "number": "JV-2027-000003", "date": "2027-03-15", "description": "Receipt", "amount": 50 } ],
+          "unmatchedStatement": 45, "unmatchedBook": 50 }
+        """;
+
+    [Fact]
+    public void ShowsAStatementWithTheSuggestedMatchAndMatchesOnConfirm()
+    {
+        Api.Answers["/api/erp-finance/bank-accounts/HQ"] = Banks;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements"] = $"[ {Summary} ]";
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7"] = Detail;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7/lines/1/match"] = Detail.Replace("\"status\": \"open\", \"match\": null, \"pendingEntryId\": null, \"suggestedLineId\": 11",
+            "\"status\": \"matched\", \"match\": { \"lineId\": 11, \"entryId\": 3, \"number\": \"JV-2027-000003\", \"date\": \"2027-03-15\", \"description\": \"Receipt\", \"amount\": 50 }, \"pendingEntryId\": null, \"suggestedLineId\": null");
+
+        var page = Render<Reconciliation>();
+
+        page.WaitForAssertion(() => page.Find("#fn-bank"));
+        page.FindAll("#fn-bank option").Select(o => o.GetAttribute("value")).ShouldBe(["", "CIB"]); // a cash box has no statement
+        page.Find("#fn-bank").Change("CIB");
+        page.WaitForAssertion(() => page.Find("tr[data-statement='7']"));
+        page.Find("tr[data-statement='7'] .fn-open").Click();
+
+        page.WaitForAssertion(() => page.Find("tr[data-line='1']"));
+        page.Find(".fn-difference").TextContent.ShouldContain("45.00");
+        page.Find("tr[data-line='1'] select.fn-pick").GetAttribute("value").ShouldBe("11"); // the suggestion is chosen, not matched
+        page.Find("tr[data-line='1'] .fn-match").HasAttribute("disabled").ShouldBeFalse();
+        page.Find("tr[data-line='2'] .fn-match").HasAttribute("disabled").ShouldBeTrue();
+
+        page.Find("tr[data-line='1'] .fn-match").Click();
+
+        page.WaitForAssertion(() => page.Find("tr[data-line='1'][data-status='matched'] a.mud-link").TextContent.ShouldContain("JV-2027-000003"));
+        page.FindAll("[role=alert]").ShouldBeEmpty();
+    }
+}

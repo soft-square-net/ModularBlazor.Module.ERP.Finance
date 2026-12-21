@@ -8,6 +8,7 @@ using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 
@@ -38,6 +39,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<PurchaseDocument> PurchaseDocuments => Set<PurchaseDocument>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<TreasuryDocument> TreasuryDocuments => Set<TreasuryDocument>();
+    public DbSet<BankStatement> BankStatements => Set<BankStatement>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

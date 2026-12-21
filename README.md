@@ -255,6 +255,24 @@ The mirror of customer invoices, for what the company buys: draft, **approved**,
 - Limits: the screens are plain tables (MudTail has no ageing component); the ageing reads every posted document up to the
   date, so very large histories are slower; amounts are in the company's currency.
 
+## Bank reconciliation
+
+- **Import** (`/erp-finance/reconciliation`, `erp-finance.reconciliation.write`): choose a bank account (a cash box has no
+  statement) and an Excel or CSV file of at most 2 MB. The first row names the columns: Date, Description, Reference
+  (optional) and either Amount (money in positive) or Debit and Credit, **as on the bank's own statement: Debit is money
+  out, Credit is money in**. Dates are `yyyy-MM-dd`, `dd/MM/yyyy`, or an Excel date. The file is checked first and any bad
+  row stops the import; the same file is not imported twice for one account.
+- **Matching** is against the posted lines of the bank account's ledger account, one to one and with equal amounts. The
+  screen **suggests** a ledger line with the same amount within 5 days, nearest first, each ledger line once; nothing is
+  matched until a person presses Match. Undo frees both sides again.
+- **Fees and interest**: Create entry makes a draft journal entry from a line (the bank on one side, the account you type
+  on the other, dated as the line). It is posted in the journal as usual, and the line matches by itself the next time the
+  statement is opened. The account must be an active posting account, not a control account and not the bank itself.
+- The screen shows what is not matched on each side, so the difference to explain is in front of you. There is no
+  statement balance check yet: statements carry no opening or closing balance.
+- Limits: one ledger line to one statement line (a bank deposit of several receipts needs a combining entry first);
+  amounts are in the company's currency.
+
 ## MasterData
 
 Companies belong to `ModularBlazor.Module.ERP.MasterData`, so install it first. Finance keeps a copy of each company it

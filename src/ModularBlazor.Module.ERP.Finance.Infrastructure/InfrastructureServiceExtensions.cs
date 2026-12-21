@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
@@ -31,6 +32,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ILedgerData, LedgerData>();
         services.AddScoped<IOpenItems, OpenItems>();
         services.AddScoped<ISubledgerData, SubledgerData>();
+        services.AddScoped<IBookLines, BookLines>();
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
         services.AddHttpClient<MasterDataLookups>();

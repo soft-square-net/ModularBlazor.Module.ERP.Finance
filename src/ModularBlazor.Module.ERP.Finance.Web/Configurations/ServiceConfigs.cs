@@ -8,6 +8,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Periods;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
 using ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
 using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
@@ -25,6 +26,7 @@ public static class ServiceConfigs
         services.AddScoped<Poster>();
         services.AddScoped<Reports>();
         services.AddScoped<Subledgers>();
+        services.AddScoped<StatementViews>();
         services.AddScoped<CloseChecks>();
         services.AddScoped<RequestProcessor>();
         services.AddScoped<SalesInputs>();

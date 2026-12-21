@@ -565,6 +565,68 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                     b.ToTable("erp_finance_purchase_documents", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate.BankStatement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BankAccountCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("FileHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("NVARCHAR2(260)");
+
+                    b.Property<string>("FromDate")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("ImportedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("ToDate")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "BankAccountCode", "FileHash")
+                        .IsUnique();
+
+                    b.ToTable("erp_finance_bank_statements", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.SalesAggregate.SalesDocument", b =>
                 {
                     b.Property<int>("Id")
@@ -1124,6 +1186,67 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
 
                             b1.WithOwner()
                                 .HasForeignKey("PurchaseDocumentId");
+                        });
+
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate.BankStatement", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate.StatementLine", "Lines", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("NUMBER(10)");
+
+                            OraclePropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<int>("BankStatementId")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<string>("Date")
+                                .IsRequired()
+                                .HasColumnType("NVARCHAR2(10)");
+
+                            b1.Property<string>("Description")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("NVARCHAR2(500)");
+
+                            b1.Property<int>("LineNumber")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<DateTimeOffset?>("MatchedAt")
+                                .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                            b1.Property<string>("MatchedBy")
+                                .HasMaxLength(200)
+                                .HasColumnType("NVARCHAR2(200)");
+
+                            b1.Property<int?>("MatchedLineId")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<int?>("PendingEntryId")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(100)
+                                .HasColumnType("NVARCHAR2(100)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("BankStatementId");
+
+                            b1.HasIndex("MatchedLineId");
+
+                            b1.ToTable("bank_statement_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("BankStatementId");
                         });
 
                     b.Navigation("Lines");

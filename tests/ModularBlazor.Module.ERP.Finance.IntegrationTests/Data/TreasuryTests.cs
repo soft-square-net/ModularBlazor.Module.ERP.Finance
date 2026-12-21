@@ -9,6 +9,7 @@ using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
@@ -17,6 +18,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 using ModularBlazor.Module.ERP.Finance.UseCases.Banking;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
 using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
 
@@ -82,6 +84,14 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
         public ApprovePurchaseHandler ApproveBill => new(new EfRepository<PurchaseDocument>(context), PurchaseBooking, Access, TimeProvider.System);
         public PostPurchaseHandler PostBill => new(new EfRepository<PurchaseDocument>(context), new EfRepository<JournalEntry>(context), PurchaseBooking, Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
+
+        public StatementViews Views => new(new BookLines(context), new EfRepository<BankAccount>(context), new EfRepository<BankStatement>(context), TimeProvider.System);
+        public ImportStatementHandler ImportStatement => new(new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), Companies, Access, TimeProvider.System);
+        public GetStatementHandler GetStatement => new(new EfRepository<BankStatement>(context), Views);
+        public MatchLineHandler MatchLine => new(new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), new BookLines(context), Views, Access, TimeProvider.System);
+        public UnmatchLineHandler UnmatchLine => new(new EfRepository<BankStatement>(context), Views);
+        public EntryFromLineHandler EntryFromLine => new(new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), new EfRepository<Account>(context),
+            new EfRepository<JournalEntry>(context), Companies, Views, Access);
 
         public OpenItems Open => new(context);
         public TreasuryInputs Inputs => new(new Masters(), new Masters(), new EfRepository<BankAccount>(context), Open);

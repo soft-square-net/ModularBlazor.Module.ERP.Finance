@@ -21,3 +21,4 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: MenuLink("erp-finance-ledger", "General ledger", "erp-finance/ledger", Parent = "finance", Order = 10)]
 [assembly: MenuLink("erp-finance-ageing", "Ageing", "erp-finance/ageing", Parent = "finance", Order = 11)]
 [assembly: MenuLink("erp-finance-statements", "Party statement", "erp-finance/statements", Parent = "finance", Order = 12)]
+[assembly: MenuLink("erp-finance-reconciliation", "Bank reconciliation", "erp-finance/reconciliation", Parent = "finance", Order = 13)]

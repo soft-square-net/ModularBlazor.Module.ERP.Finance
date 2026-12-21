@@ -12,7 +12,7 @@
       }
     </select>
   </label>
-  @if (!SingleDate)
+  @if (!SingleDate && !CompanyOnly)
   {
   <label class="fn-field">@L["Period"]
     <select id="fn-period" class="mud-input-slot" value="@_period" @onchange="ChoosePeriodAsync">
@@ -29,7 +29,10 @@
   </label>
   <label class="fn-field">@L["From"]<input id="fn-from" type="date" class="mud-input-slot" value="@ReportSelection.Iso(_from)" @onchange="ChooseFromAsync" /></label>
   }
+  @if (!CompanyOnly)
+  {
   <label class="fn-field">@(SingleDate ? L["As of"] : L["To"])<input id="fn-to" type="date" class="mud-input-slot" value="@ReportSelection.Iso(_to)" @onchange="ChooseToAsync" /></label>
+  }
   @if (CostCentres.Count > 0 || _costCentre.Length > 0)
   {
     <label class="fn-field">@L["Cost centre"]
@@ -65,6 +68,9 @@
 
   /// <summary>One date instead of a range (ageing): the period and the start are left out, and the date starts as today.</summary>
   [Parameter] public bool SingleDate { get; set; }
+
+  /// <summary>Only the company is chosen (reconciliation); the dates stay the current year's.</summary>
+  [Parameter] public bool CompanyOnly { get; set; }
 
   [Parameter] public IReadOnlyCollection<string> CostCentres { get; set; } = [];
   [Parameter, EditorRequired] public EventCallback<ReportSelection> OnChanged { get; set; }

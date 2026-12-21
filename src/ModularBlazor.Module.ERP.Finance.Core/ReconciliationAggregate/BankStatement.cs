@@ -1,0 +1,142 @@
+using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
+
+namespace ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
+
+/// <summary>A line of a bank statement as the file gives it. Money in is positive, money out is negative.</summary>
+public sealed record StatementLineInput(DateOnly Date, string Description, string? Reference, decimal Amount);
+
+/// <summary>One line of a statement, and the ledger line of the bank account it is matched to (none yet, or none to be).</summary>
+public sealed class StatementLine
+{
+    private StatementLine() { } // EF Core
+
+    internal StatementLine(int number, StatementLineInput input) =>
+        (LineNumber, Date, Description, Reference, Amount) = (number, input.Date, input.Description, input.Reference, input.Amount);
+
+    public int Id { get; private set; }
+    public int LineNumber { get; private set; }
+    public DateOnly Date { get; private set; }
+    public string Description { get; private set; } = "";
+    public string? Reference { get; private set; }
+    public decimal Amount { get; private set; }
+
+    /// <summary>The journal line (of the bank account's ledger account) this statement line is the other side of.</summary>
+    public int? MatchedLineId { get; internal set; }
+    public string? MatchedBy { get; internal set; }
+    public DateTimeOffset? MatchedAt { get; internal set; }
+
+    /// <summary>A draft entry made from this line (a bank fee): it matches by itself once posted.</summary>
+    public int? PendingEntryId { get; internal set; }
+}
+
+/// <summary>
+/// An imported bank statement. Its lines never change; only what each is matched to does. A line matches one ledger line
+/// of the bank account, and a ledger line matches one statement line (the use case checks that across statements).
+/// </summary>
+public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
+{
+    public const int FileNameMaxLength = 260;
+    public const int DescriptionMaxLength = 500;
+    public const int ReferenceMaxLength = 100;
+    public const int MaxLines = 5000;
+
+    private readonly List<StatementLine> _lines = [];
+
+    private BankStatement() { } // EF Core
+
+    public string TenantId { get; set; } = "";
+    public string CompanyCode { get; private set; } = "";
+    public string BankAccountCode { get; private set; } = "";
+    public string FileName { get; private set; } = "";
+
+    /// <summary>SHA-256 of the file, in hex: the same file is not imported twice.</summary>
+    public string FileHash { get; private set; } = "";
+
+    public DateOnly FromDate { get; private set; }
+    public DateOnly ToDate { get; private set; }
+    public string? ImportedBy { get; private set; }
+    public DateTimeOffset ImportedAt { get; private set; }
+    public int Version { get; private set; }
+    public IReadOnlyList<StatementLine> Lines => _lines;
+
+    public static BankStatement Create(
+        string companyCode, string bankAccountCode, string fileName, string fileHash, IReadOnlyList<StatementLineInput> lines, string? user, DateTimeOffset now)
+    {
+        if (lines.Count == 0) throw new DomainException("The statement has no lines.");
+        if (lines.Count > MaxLines) throw new DomainException($"A statement has at most {MaxLines} lines.");
+        var name = (fileName ?? "").Trim();
+        var statement = new BankStatement
+        {
+            CompanyCode = companyCode, BankAccountCode = bankAccountCode, FileName = name.Length > FileNameMaxLength ? name[..FileNameMaxLength] : name,
+            FileHash = fileHash, FromDate = lines.Min(l => l.Date), ToDate = lines.Max(l => l.Date), ImportedBy = user, ImportedAt = now
+        };
+        foreach (var (line, index) in lines.Select((l, i) => (l, i)))
+        {
+            if (line.Amount == 0) throw new DomainException($"Line {index + 1} has no amount.");
+            if (Math.Abs(line.Amount) > JournalEntry.MaxAmount) throw new DomainException($"Line {index + 1}: the amount is too large.");
+            if (line.Description.Length > DescriptionMaxLength || line.Reference?.Length > ReferenceMaxLength)
+                throw new DomainException($"Line {index + 1} has a text that is too long.");
+            statement._lines.Add(new StatementLine(index + 1, line));
+        }
+        return statement;
+    }
+
+    private StatementLine Line(int number) =>
+        _lines.FirstOrDefault(l => l.LineNumber == number) ?? throw new DomainException($"The statement has no line {number}.");
+
+    public void Match(int number, int journalLineId, string? user, DateTimeOffset now)
+    {
+        var line = Line(number);
+        if (line.MatchedLineId is not null) throw new DomainException($"Line {number} is matched already.");
+        (line.MatchedLineId, line.MatchedBy, line.MatchedAt, line.PendingEntryId) = (journalLineId, user, now, null);
+        Version++;
+    }
+
+    public void Unmatch(int number)
+    {
+        var line = Line(number);
+        if (line.MatchedLineId is null && line.PendingEntryId is null) throw new DomainException($"Line {number} is not matched.");
+        (line.MatchedLineId, line.MatchedBy, line.MatchedAt, line.PendingEntryId) = (null, null, null, null);
+        Version++;
+    }
+
+    /// <summary>Remembers the draft entry made for a line, so the line is not given a second one.</summary>
+    public void Pending(int number, int entryId)
+    {
+        var line = Line(number);
+        if (line.MatchedLineId is not null) throw new DomainException($"Line {number} is matched already.");
+        if (line.PendingEntryId is not null) throw new DomainException($"Line {number} has an entry already.");
+        line.PendingEntryId = entryId;
+        Version++;
+    }
+
+    public bool HasMatches => _lines.Any(l => l.MatchedLineId is not null);
+}
+
+public sealed class StatementsSpec : Specification<BankStatement>
+{
+    public StatementsSpec(string companyCode, string? bankAccountCode)
+    {
+        Query.Where(s => s.CompanyCode == companyCode && (bankAccountCode == null || s.BankAccountCode == bankAccountCode))
+            .Include(s => s.Lines).OrderByDescending(s => s.ImportedAt);
+    }
+}
+
+public sealed class StatementSpec : SingleResultSpecification<BankStatement>
+{
+    public StatementSpec(string companyCode, int id) => Query.Where(s => s.CompanyCode == companyCode && s.Id == id).Include(s => s.Lines);
+}
+
+public sealed class StatementByHashSpec : SingleResultSpecification<BankStatement>
+{
+    public StatementByHashSpec(string companyCode, string bankAccountCode, string hash) =>
+        Query.Where(s => s.CompanyCode == companyCode && s.BankAccountCode == bankAccountCode && s.FileHash == hash);
+}
+
+/// <summary>The statements of a company that hold a match to any of these ledger lines.</summary>
+public sealed class StatementsMatchingSpec : Specification<BankStatement>
+{
+    public StatementsMatchingSpec(string companyCode, IReadOnlyCollection<int> journalLineIds) =>
+        Query.Where(s => s.CompanyCode == companyCode && s.Lines.Any(l => l.MatchedLineId != null && journalLineIds.Contains(l.MatchedLineId.Value)))
+            .Include(s => s.Lines);
+}

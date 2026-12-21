@@ -32,6 +32,9 @@ public static class FinancePermissions
     public const string TreasuryPost = "erp-finance.treasury.post";
     public const string PurchasesPost = "erp-finance.purchases.post";
 
+    public const string ReconciliationRead = "erp-finance.reconciliation.read";
+    public const string ReconciliationWrite = "erp-finance.reconciliation.write";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(AccountsRead, "View the chart of accounts"),
@@ -57,6 +60,8 @@ public static class FinancePermissions
         new(TreasuryRead, "View receipts and payments"),
         new(TreasuryWrite, "Write and remove draft receipts and payments"),
         new(TreasuryApprove, "Approve receipts and payments (a payment never by its writer)") { BlockedWhileActing = true },
-        new(TreasuryPost, "Post receipts and payments") { BlockedWhileActing = true }
+        new(TreasuryPost, "Post receipts and payments") { BlockedWhileActing = true },
+        new(ReconciliationRead, "View bank statements and their matches"),
+        new(ReconciliationWrite, "Import bank statements, match their lines and draft entries from them")
     ];
 }

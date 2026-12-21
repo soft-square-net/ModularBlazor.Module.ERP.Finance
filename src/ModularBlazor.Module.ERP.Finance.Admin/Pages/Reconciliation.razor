@@ -1,0 +1,267 @@
+@page "/erp-finance/reconciliation"
+@inherits FinancePageBase
+
+<PageHeader Title="@L["Bank reconciliation"]" />
+
+<div class="mud-container fn-page">
+  <ReportFilters OnChanged="ChangeCompanyAsync" CompanyOnly="true" />
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 fn-error" role="alert">@Error</p>
+  }
+
+  @if (_company.Length > 0)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card">
+      <label class="fn-field">@L["Bank account"]
+        <select id="fn-bank" class="mud-input-slot" value="@_bank" @onchange="ChooseBankAsync">
+          <option value="">@L["Choose the bank account"]</option>
+          @foreach (var b in _banks)
+          {
+            <option value="@b.Code">@($"{b.Code} - {Name(b.NameEn, b.NameAr)}")</option>
+          }
+        </select>
+      </label>
+
+      @if (_bank.Length > 0)
+      {
+        <div class="fn-import">
+          <label class="fn-field">@L["Bank statement (Excel or CSV)"]
+            <InputFile id="fn-file" accept=".xlsx,.csv" OnChange="CheckFileAsync" />
+          </label>
+          <p class="mud-typography mud-typography-body2 fn-muted">@L["Columns: Date, Description, Reference, and Amount or Debit and Credit. As on the bank's statement, Debit is money out and Credit is money in."]</p>
+          @if (_preview is not null)
+          {
+            @foreach (var p in _preview.Problems)
+            {
+              <p class="mud-typography mud-typography-body2 fn-error" role="alert">@L["Row {0}: {1}", p.Row, p.Message]</p>
+            }
+            @if (_preview.Problems.Count == 0)
+            {
+              <p class="mud-typography mud-typography-body2 fn-preview">@L["{0} lines, net {1}.", _preview.Lines, ReportSelection.Amount(_preview.Net)]</p>
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium fn-import-button" disabled="@Busy" @onclick="ImportAsync">@L["Import"]</button>
+            }
+          }
+        </div>
+
+        @if (_statements.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body1">@L["No statements imported for this account."]</p>
+        }
+        else
+        {
+          <div class="fn-scroll">
+            <table class="fn-table fn-statements">
+              <thead>
+                <tr>
+                  <th>@L["File"]</th><th>@L["From"]</th><th>@L["To"]</th><th class="fn-num">@L["Lines"]</th><th class="fn-num">@L["Matched"]</th><th class="fn-num">@L["Net"]</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach (var s in _statements)
+                {
+                  <tr data-statement="@s.Id">
+                    <td dir="auto">@s.FileName</td>
+                    <td><bdi dir="ltr">@ReportSelection.Iso(s.From)</bdi></td><td><bdi dir="ltr">@ReportSelection.Iso(s.To)</bdi></td>
+                    <td class="fn-num">@s.Lines</td><td class="fn-num">@s.Matched</td><td class="fn-num">@Money(s.Net)</td>
+                    <td>
+                      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-open" disabled="@Busy" @onclick="() => OpenAsync(s.Id)">@L["Open"]</button>
+                      @if (s.Matched == 0)
+                      {
+                        <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small fn-delete" disabled="@Busy" @onclick="() => DeleteAsync(s)">@L["Delete"]</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </section>
+  }
+
+  @if (_detail is not null)
+  {
+    <section class="mud-paper mud-elevation-1 fn-card fn-detail">
+      <p class="mud-typography mud-typography-subtitle1">@_detail.Summary.FileName</p>
+      <p class="mud-typography mud-typography-body2 fn-muted fn-difference">
+        @L["Not matched: {0} on the statement, {1} in the ledger.", ReportSelection.Amount(_detail.UnmatchedStatement), ReportSelection.Amount(_detail.UnmatchedBook)]
+      </p>
+      <div class="fn-scroll">
+        <table class="fn-table">
+          <thead>
+            <tr>
+              <th>@L["Date"]</th><th>@L["Description"]</th><th>@L["Reference"]</th><th class="fn-num">@L["Amount"]</th><th>@L["Matched with"]</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var l in _detail.Lines)
+            {
+              <tr data-line="@l.LineNumber" data-status="@l.Status">
+                <td><bdi dir="ltr">@ReportSelection.Iso(l.Date)</bdi></td>
+                <td dir="auto">@l.Description</td>
+                <td dir="auto">@l.Reference</td>
+                <td class="fn-num">@Money(l.Amount)</td>
+                <td>
+                  @if (l.Match is { } m)
+                  {
+                    <a class="mud-link" href="@($"erp-finance/journal?entry={m.EntryId}")"><bdi dir="ltr">@m.Number</bdi></a>
+                    <span class="fn-muted"><bdi dir="ltr">@ReportSelection.Iso(m.Date)</bdi></span>
+                  }
+                  else if (l.PendingEntryId is not null)
+                  {
+                    <span class="fn-muted">@L["Entry drafted: post it in the journal and the line matches by itself."]</span>
+                  }
+                  else
+                  {
+                    <select class="mud-input-slot fn-pick" value="@PickOf(l)" @onchange="e => Pick(l.LineNumber, e)">
+                      <option value="">@L["Choose a ledger line"]</option>
+                      @foreach (var c in _detail.Candidates.Where(c => c.Amount == l.Amount))
+                      {
+                        <option value="@c.LineId">@($"{c.Number} · {ReportSelection.Iso(c.Date)} · {c.Description}")</option>
+                      }
+                    </select>
+                    @if (l.SuggestedLineId is not null)
+                    {
+                      <span class="fn-muted">@L["Suggested"]</span>
+                    }
+                  }
+                </td>
+                <td>
+                  @if (l.Status == "open")
+                  {
+                    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small fn-match" disabled="@(Busy || PickOf(l) == "")" @onclick="() => MatchAsync(l)">@L["Match"]</button>
+                    <input class="mud-input-slot fn-account" placeholder="@L["Account"]" value="@AccountOf(l.LineNumber)" @onchange="e => Account(l.LineNumber, e)" />
+                    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small fn-entry" disabled="@(Busy || AccountOf(l.LineNumber).Length == 0)" @onclick="() => EntryAsync(l)">@L["Create entry"]</button>
+                  }
+                  else
+                  {
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-unmatch" disabled="@Busy" @onclick="() => UnmatchAsync(l)">@L["Undo"]</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mud-typography mud-typography-body2 fn-muted">@L["A suggestion is the same amount within a few days: nothing is matched until you press Match. An entry made from a line is a draft in the journal."]</p>
+    </section>
+  }
+</div>
+
+@code {
+  private const int MaxFileBytes = 2 * 1024 * 1024;
+
+  private string _company = "";
+  private string _bank = "";
+  private List<BankAccountDto> _banks = [];
+  private List<StatementSummaryDto> _statements = [];
+  private StatementDetailDto? _detail;
+  private ImportStatementResult? _preview;
+  private byte[] _content = [];
+  private string _fileName = "";
+  private readonly Dictionary<int, string> _picks = [];
+  private readonly Dictionary<int, string> _accounts = [];
+
+  private static RenderFragment Money(decimal value) => builder =>
+  {
+    builder.OpenElement(0, "bdi");
+    builder.AddAttribute(1, "dir", "ltr");
+    builder.AddContent(2, ReportSelection.Amount(value));
+    builder.CloseElement();
+  };
+
+  /// <summary>What is chosen for a line: the ledger line picked, else the one suggested.</summary>
+  private string PickOf(StatementLineDto line) =>
+    _picks.TryGetValue(line.LineNumber, out var picked) ? picked : line.SuggestedLineId?.ToString() ?? "";
+
+  private string AccountOf(int line) => _accounts.GetValueOrDefault(line, "");
+
+  private void Pick(int line, ChangeEventArgs e) => _picks[line] = e.Value?.ToString() ?? "";
+
+  private void Account(int line, ChangeEventArgs e) => _accounts[line] = e.Value?.ToString()?.Trim() ?? "";
+
+  private async Task ChangeCompanyAsync(ReportSelection selection)
+  {
+    if (selection.Company == _company) return;
+    (_company, _bank, _detail, _preview) = (selection.Company, "", null, null);
+    (_banks, _statements) = ([], []);
+    await RunAsync(async () => _banks = [.. (await Api.ListBankAccountsAsync(_company)).Where(b => b.Kind == BankAccountKind.Bank && b.IsActive)]);
+  }
+
+  private async Task ChooseBankAsync(ChangeEventArgs e)
+  {
+    (_bank, _detail, _preview) = (e.Value?.ToString() ?? "", null, null);
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    _statements = [];
+    if (_bank.Length == 0) return;
+    var (company, bank) = (_company, _bank);
+    await RunAsync(async () =>
+    {
+      var list = await Api.ListStatementsAsync(company, bank);
+      if (company == _company && bank == _bank) _statements = [.. list];
+    });
+  }
+
+  private async Task CheckFileAsync(InputFileChangeEventArgs e)
+  {
+    _preview = null;
+    await RunAsync(async () =>
+    {
+      if (e.File.Size > MaxFileBytes) throw new InvalidOperationException(L["The file is larger than 2 MB."]);
+      using var buffer = new MemoryStream();
+      await using (var stream = e.File.OpenReadStream(MaxFileBytes)) await stream.CopyToAsync(buffer);
+      (_content, _fileName) = (buffer.ToArray(), e.File.Name);
+      _preview = await Api.ImportStatementAsync(_company, new StatementImportRequest { BankAccount = _bank, FileName = _fileName, Content = _content, Preview = true });
+    });
+  }
+
+  private async Task ImportAsync()
+  {
+    await RunAsync(async () =>
+    {
+      var result = await Api.ImportStatementAsync(_company, new StatementImportRequest { BankAccount = _bank, FileName = _fileName, Content = _content, Preview = false });
+      if (!result.Saved) { _preview = result; return; }
+      _preview = null;
+      await MudTail.ToastAsync(L["{0} lines imported.", result.Lines], "success");
+      if (result.StatementId is { } id) _detail = await Api.GetStatementAsync(_company, id);
+    }, then: LoadAsync);
+  }
+
+  private Task OpenAsync(int id) => RunAsync(async () =>
+  {
+    _picks.Clear();
+    _accounts.Clear();
+    _detail = await Api.GetStatementAsync(_company, id);
+  }, then: LoadAsync);
+
+  private Task DeleteAsync(StatementSummaryDto s) => RunAsync(async () =>
+  {
+    await Api.DeleteStatementAsync(_company, s.Id, s.Version);
+    if (_detail?.Summary.Id == s.Id) _detail = null;
+  }, then: LoadAsync);
+
+  private Task MatchAsync(StatementLineDto line) => RunAsync(async () =>
+  {
+    var bookLine = int.Parse(PickOf(line), System.Globalization.CultureInfo.InvariantCulture);
+    _detail = await Api.MatchStatementLineAsync(_company, _detail!.Summary.Id, line.LineNumber, new MatchRequest { Version = _detail.Summary.Version, BookLineId = bookLine });
+    _picks.Remove(line.LineNumber);
+  }, then: LoadAsync);
+
+  private Task UnmatchAsync(StatementLineDto line) => RunAsync(async () =>
+    _detail = await Api.UnmatchStatementLineAsync(_company, _detail!.Summary.Id, line.LineNumber, new VersionRequest { Version = _detail.Summary.Version }),
+    then: LoadAsync);
+
+  private Task EntryAsync(StatementLineDto line) => RunAsync(async () =>
+  {
+    _detail = await Api.EntryFromStatementLineAsync(_company, _detail!.Summary.Id, line.LineNumber,
+      new EntryRequest { Version = _detail.Summary.Version, Account = AccountOf(line.LineNumber) });
+    _accounts.Remove(line.LineNumber);
+  }, then: LoadAsync);
+}

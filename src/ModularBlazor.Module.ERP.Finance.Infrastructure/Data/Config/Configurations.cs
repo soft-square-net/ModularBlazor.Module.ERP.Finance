@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 
@@ -300,6 +301,34 @@ public sealed class TreasuryDocumentConfiguration : IEntityTypeConfiguration<Tre
             part.Property(a => a.DocumentNumber).HasMaxLength(TreasuryDocument.NumberMaxLength);
             part.Property(a => a.Amount).HasPrecision(19, 4);
             part.HasIndex(a => a.DocumentId);
+        });
+    }
+}
+
+public sealed class BankStatementConfiguration : IEntityTypeConfiguration<BankStatement>
+{
+    public void Configure(EntityTypeBuilder<BankStatement> statement)
+    {
+        statement.ToTable("bank_statements");
+        statement.Property(s => s.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        statement.Property(s => s.BankAccountCode).HasMaxLength(Rules.AccountCodeMaxLength);
+        statement.Property(s => s.FileName).HasMaxLength(BankStatement.FileNameMaxLength);
+        statement.Property(s => s.FileHash).HasMaxLength(64);
+        statement.Property(s => s.ImportedBy).HasMaxLength(200);
+        statement.Property(s => s.Version).IsConcurrencyToken();
+        statement.Ignore(s => s.HasMatches);
+        statement.HasIndex(s => new { s.TenantId, s.CompanyCode, s.BankAccountCode, s.FileHash }).IsUnique();
+
+        statement.OwnsMany(s => s.Lines, line =>
+        {
+            line.ToTable("bank_statement_lines");
+            line.WithOwner().HasForeignKey("BankStatementId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.Description).HasMaxLength(BankStatement.DescriptionMaxLength);
+            line.Property(l => l.Reference).HasMaxLength(BankStatement.ReferenceMaxLength);
+            line.Property(l => l.Amount).HasPrecision(19, 4);
+            line.Property(l => l.MatchedBy).HasMaxLength(200);
+            line.HasIndex(l => l.MatchedLineId);
         });
     }
 }
