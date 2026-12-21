@@ -74,6 +74,21 @@ public sealed class FiscalYear : AggregateRoot<int>, ITenantOwned
         return year;
     }
 
+    /// <summary>
+    /// Adds a counter for every kind of document this year does not number yet, with the usual prefix: years made before a
+    /// kind of document existed. Returns whether it added any.
+    /// </summary>
+    public bool EnsureNumbering()
+    {
+        var added = false;
+        foreach (var (type, prefix) in DocumentTypes.DefaultPrefixes.Where(d => _numbering.All(c => c.DocumentType != d.Key)))
+        {
+            _numbering.Add(new NumberCounter(type, prefix));
+            added = true;
+        }
+        return added;
+    }
+
     public bool Overlaps(FiscalYear other) => StartDate <= other.EndDate && other.StartDate <= EndDate;
 
     /// <summary>The period a date falls in, or null when it is outside the year.</summary>

@@ -1,11 +1,14 @@
 namespace ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 
-/// <summary>The documents Finance numbers. Later slices add invoices, bills and payments.</summary>
+/// <summary>The documents Finance numbers. Later slices add bills and payments.</summary>
 public static class DocumentTypes
 {
     public const string Journal = "journal";
+    public const string SalesInvoice = "sales-invoice";
+    public const string CreditNote = "credit-note";
 
-    public static IReadOnlyDictionary<string, string> DefaultPrefixes { get; } = new Dictionary<string, string> { [Journal] = "JV" };
+    public static IReadOnlyDictionary<string, string> DefaultPrefixes { get; } =
+        new Dictionary<string, string> { [Journal] = "JV", [SalesInvoice] = "INV", [CreditNote] = "CN" };
 }
 
 /// <summary>

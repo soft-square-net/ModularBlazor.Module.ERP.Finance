@@ -38,6 +38,16 @@ public sealed class Poster(
                 : null;
             if (wrong is not null)
                 return Refusal.Invalid("invalid-account", $"Line {line.LineNumber}: {wrong} {line.AccountCode}.");
+
+            // A control account is the total of what customers owe: only documents post to it, and each line says whose.
+            if (account!.Control != AccountControl.None)
+            {
+                if (!entry.IsDocumentEntry)
+                    return Refusal.Invalid("control-account",
+                        $"Line {line.LineNumber}: {line.AccountCode} is a control account; only invoices and credit notes post to it.");
+                if (string.IsNullOrEmpty(line.PartyCode))
+                    return Refusal.Invalid("party-missing", $"Line {line.LineNumber}: a line on {line.AccountCode} needs a customer.");
+            }
         }
 
         // The year stays locked until the transaction ends, so the period cannot be closed under this entry.

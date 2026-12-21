@@ -44,7 +44,8 @@ public sealed class FiscalYearDataTests(PostgreSqlDatabase database) : IClassFix
         var saved = (await YearsAsync(again)).Single();
         saved.Periods.Count.ShouldBe(12);
         saved.Periods.Single(p => p.Number == 2).Status.ShouldBe(PeriodStatus.Closed);
-        saved.Numbering.Single().TenantId.ShouldBe("saved");
+        saved.Numbering.Count.ShouldBe(DocumentTypes.DefaultPrefixes.Count);
+        saved.Numbering.ShouldAllBe(c => c.TenantId == "saved");
     }
 
     [Fact]

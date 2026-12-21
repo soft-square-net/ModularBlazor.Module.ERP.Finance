@@ -6,6 +6,7 @@ using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 
 namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Config;
 
@@ -84,6 +85,7 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
         entry.Property(e => e.ReversedByNumber).HasMaxLength(JournalEntry.NumberMaxLength);
         entry.Property(e => e.CreatedBy).HasMaxLength(JournalEntry.UserMaxLength);
         entry.Property(e => e.PostedBy).HasMaxLength(JournalEntry.UserMaxLength);
+        entry.Property(e => e.SourceType).HasMaxLength(NumberCounter.DocumentTypeMaxLength);
         entry.Property(e => e.Version).IsConcurrencyToken();
         entry.HasIndex(e => new { e.TenantId, e.CompanyCode, e.Date });
         // Drafts have no number, and engines treat several nulls in a unique index differently, so it is not unique:
@@ -100,7 +102,9 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
             line.Property(l => l.Debit).HasPrecision(19, 4);
             line.Property(l => l.Credit).HasPrecision(19, 4);
             line.Property(l => l.CostCentre).HasMaxLength(JournalEntry.CostCentreMaxLength);
+            line.Property(l => l.PartyCode).HasMaxLength(Rules.PartyCodeMaxLength);
             line.HasIndex(l => l.AccountCode);
+            line.HasIndex(l => l.PartyCode);
         });
     }
 }
@@ -134,5 +138,54 @@ public sealed class PostingRecordConfiguration : IEntityTypeConfiguration<Postin
         // One row per document, whatever the platform's inbox remembers.
         record.HasIndex(r => new { r.TenantId, r.SourceModule, r.DocumentType, r.DocumentId }).IsUnique();
         record.HasIndex(r => new { r.TenantId, r.CompanyCode, r.Status });
+    }
+}
+
+public sealed class SalesDocumentConfiguration : IEntityTypeConfiguration<SalesDocument>
+{
+    public void Configure(EntityTypeBuilder<SalesDocument> document)
+    {
+        document.ToTable("sales_documents");
+        document.Property(d => d.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        document.Property(d => d.Currency).HasMaxLength(3);
+        document.Property(d => d.Number).HasMaxLength(SalesDocument.NumberMaxLength);
+        document.Property(d => d.PartyCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        document.Property(d => d.PartyNameEn).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyNameAr).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyTaxNumber).HasMaxLength(50);
+        document.Property(d => d.PaymentTermCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        document.Property(d => d.Reference).HasMaxLength(SalesDocument.ReferenceMaxLength);
+        document.Property(d => d.Notes).HasMaxLength(SalesDocument.TextMaxLength);
+        document.Property(d => d.OriginalNumber).HasMaxLength(SalesDocument.NumberMaxLength);
+        document.Property(d => d.EntryNumber).HasMaxLength(JournalEntry.NumberMaxLength);
+        document.Property(d => d.CreatedBy).HasMaxLength(SalesDocument.UserMaxLength);
+        document.Property(d => d.ApprovedBy).HasMaxLength(SalesDocument.UserMaxLength);
+        document.Property(d => d.PostedBy).HasMaxLength(SalesDocument.UserMaxLength);
+        document.Property(d => d.NetTotal).HasPrecision(19, 4);
+        document.Property(d => d.TaxTotal).HasPrecision(19, 4);
+        document.Property(d => d.GrossTotal).HasPrecision(19, 4);
+        document.Property(d => d.Version).IsConcurrencyToken();
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Date });
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.PartyCode });
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.OriginalId });
+        // Drafts have no number; the locked counter is what keeps numbers apart, as for journal entries.
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Number });
+
+        document.OwnsMany(d => d.Lines, line =>
+        {
+            line.ToTable("sales_lines");
+            line.WithOwner().HasForeignKey("SalesDocumentId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.Description).HasMaxLength(SalesDocument.TextMaxLength);
+            line.Property(l => l.Quantity).HasPrecision(19, 4);
+            line.Property(l => l.UnitPrice).HasPrecision(19, 4);
+            line.Property(l => l.DiscountPercent).HasPrecision(7, 2);
+            line.Property(l => l.TaxCode).HasMaxLength(Rules.PartyCodeMaxLength);
+            line.Property(l => l.TaxRate).HasPrecision(7, 4);
+            line.Property(l => l.RevenueAccount).HasMaxLength(Rules.AccountCodeMaxLength);
+            line.Property(l => l.Net).HasPrecision(19, 4);
+            line.Property(l => l.Tax).HasPrecision(19, 4);
+            line.Property(l => l.Total).HasPrecision(19, 4);
+        });
     }
 }

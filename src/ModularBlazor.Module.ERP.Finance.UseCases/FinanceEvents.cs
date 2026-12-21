@@ -13,6 +13,9 @@ public static class FinanceEvents
     /// <summary>A journal entry was posted, a reversal too.</summary>
     public const string JournalPosted = "erp-finance.journal-posted.v1";
 
+    /// <summary>A customer invoice or credit note was posted.</summary>
+    public const string SalesPosted = "erp-finance.sales-posted.v1";
+
     /// <summary>The answers to a module's posting request.</summary>
     public const string EntryPosted = "erp-finance.entry-posted.v1";
     public const string PostingRejected = "erp-finance.posting-rejected.v1";
@@ -38,3 +41,8 @@ public sealed record JournalPostedLine(string Account, decimal Debit, decimal Cr
 
 public sealed record JournalPosted(
     string CompanyCode, string Number, DateOnly Date, string Currency, string? ReversesNumber, IReadOnlyList<JournalPostedLine> Lines);
+
+/// <param name="Kind">"invoice" or "credit-note".</param>
+public sealed record SalesPosted(
+    string CompanyCode, string Kind, string Number, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
+    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber);

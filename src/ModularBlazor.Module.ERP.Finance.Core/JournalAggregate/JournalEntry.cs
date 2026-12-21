@@ -8,14 +8,15 @@ public enum EntryStatus
 }
 
 /// <summary>A line as it is typed: one account, and a debit or a credit.</summary>
-public sealed record LineInput(string? Account, string? Description, decimal? Debit, decimal? Credit, string? CostCentre = null);
+/// <param name="PartyCode">The customer, on a line of a control account; documents give it.</param>
+public sealed record LineInput(string? Account, string? Description, decimal? Debit, decimal? Credit, string? CostCentre = null, string? PartyCode = null);
 
 public sealed class JournalLine
 {
     private JournalLine() { } // EF Core
 
-    internal JournalLine(int number, string account, string description, decimal debit, decimal credit, string? costCentre) =>
-        (LineNumber, AccountCode, Description, Debit, Credit, CostCentre) = (number, account, description, debit, credit, costCentre);
+    internal JournalLine(int number, string account, string description, decimal debit, decimal credit, string? costCentre, string? partyCode) =>
+        (LineNumber, AccountCode, Description, Debit, Credit, CostCentre, PartyCode) = (number, account, description, debit, credit, costCentre, partyCode);
 
     public int Id { get; private set; }
     public int LineNumber { get; private set; }
@@ -26,6 +27,9 @@ public sealed class JournalLine
 
     /// <summary>The cost centre's code, as the sending module gave it.</summary>
     public string? CostCentre { get; private set; }
+
+    /// <summary>The party (customer) this line is owed by or to, as MasterData codes it.</summary>
+    public string? PartyCode { get; private set; }
 }
 
 /// <summary>
@@ -70,12 +74,24 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
     /// <summary>Balances brought from before the books started: reports count it as opening, not as movement.</summary>
     public bool IsOpening { get; private set; }
 
+    /// <summary>The kind of document that made this entry (<c>sales-invoice</c>, <c>credit-note</c>), or null for one written by hand.</summary>
+    public string? SourceType { get; private set; }
+
+    /// <summary>The id of that document in this module.</summary>
+    public int? SourceId { get; private set; }
+
+    public bool IsDocumentEntry => SourceType is not null;
+
     public decimal Total => _lines.Sum(l => l.Debit);
 
     public static JournalEntry Create(string companyCode, string currency, DateOnly date, string? description, IReadOnlyList<LineInput> lines, string? user,
-        bool opening = false)
+        bool opening = false, string? sourceType = null, int? sourceId = null)
     {
-        var entry = new JournalEntry { CompanyCode = companyCode, Currency = currency, Status = EntryStatus.Draft, CreatedBy = user, IsOpening = opening };
+        var entry = new JournalEntry
+        {
+            CompanyCode = companyCode, Currency = currency, Status = EntryStatus.Draft, CreatedBy = user, IsOpening = opening,
+            SourceType = sourceType, SourceId = sourceId
+        };
         entry.Set(date, description, lines);
         return entry;
     }
@@ -113,7 +129,7 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
         if (IsOpening && date != Date) throw new DomainException($"Opening balances are reversed on their own date ({Date:yyyy-MM-dd}).");
 
         var reversal = Create(CompanyCode, Currency, date, string.IsNullOrWhiteSpace(description) ? Description : description,
-            [.. _lines.OrderBy(l => l.LineNumber).Select(l => new LineInput(l.AccountCode, l.Description, l.Credit, l.Debit, l.CostCentre))], user, IsOpening);
+            [.. _lines.OrderBy(l => l.LineNumber).Select(l => new LineInput(l.AccountCode, l.Description, l.Credit, l.Debit, l.CostCentre, l.PartyCode))], user, IsOpening);
         reversal.ReversesNumber = Number;
         return reversal;
     }
@@ -162,7 +178,10 @@ public sealed class JournalEntry : AggregateRoot<int>, ITenantOwned
         var costCentre = string.IsNullOrWhiteSpace(line.CostCentre) ? null : line.CostCentre.Trim();
         if (costCentre?.Length > CostCentreMaxLength) throw Wrong($"a cost centre's code is at most {CostCentreMaxLength} characters.");
 
-        return new JournalLine(number, account, description, debit, credit, costCentre);
+        var party = string.IsNullOrWhiteSpace(line.PartyCode) ? null : line.PartyCode.Trim().ToUpperInvariant();
+        if (party?.Length > Rules.PartyCodeMaxLength) throw Wrong($"a party's code is at most {Rules.PartyCodeMaxLength} characters.");
+
+        return new JournalLine(number, account, description, debit, credit, costCentre, party);
     }
 }
 

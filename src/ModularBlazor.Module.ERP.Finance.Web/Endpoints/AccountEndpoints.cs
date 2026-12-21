@@ -7,7 +7,7 @@ public static class AccountEndpoints
 {
     public sealed record NewAccount(string Code, string? NameEn, string? NameAr, AccountType? Type, string? ParentCode, bool IsGroup);
 
-    public sealed record AccountEdit(int Version, string? NameEn, string? NameAr, string? ParentCode, bool IsGroup, bool IsActive);
+    public sealed record AccountEdit(int Version, string? NameEn, string? NameAr, string? ParentCode, bool IsGroup, bool IsActive, AccountControl Control = AccountControl.None);
 
     public sealed record StarterRequest(string Chart);
 
@@ -32,7 +32,7 @@ public static class AccountEndpoints
         .ToCreatedResult(a => $"accounts/{company}/{a.Code}");
 
     private static async Task<Results<Ok<AccountDto>, ProblemHttpResult>> UpdateAsync(string company, string code, AccountEdit b, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new UpdateAccountCommand(company, code, b.Version, b.NameEn, b.NameAr, b.ParentCode, b.IsGroup, b.IsActive), ct))
+        (await sender.Send(new UpdateAccountCommand(company, code, b.Version, b.NameEn, b.NameAr, b.ParentCode, b.IsGroup, b.IsActive, b.Control), ct))
         .ToOkResult();
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(string company, string code, int version, ISender sender, CancellationToken ct) =>

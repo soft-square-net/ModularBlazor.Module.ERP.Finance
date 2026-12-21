@@ -3,6 +3,7 @@ using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
+using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Http;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
 
@@ -29,6 +30,10 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ILedgerData, LedgerData>();
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
+        services.AddHttpClient<MasterDataLookups>();
+        services.AddScoped<IPartyLookup>(p => p.GetRequiredService<MasterDataLookups>());
+        services.AddScoped<ITaxCodeLookup>(p => p.GetRequiredService<MasterDataLookups>());
+        services.AddScoped<IPaymentTermLookup>(p => p.GetRequiredService<MasterDataLookups>());
         return services;
     }
 }

@@ -74,6 +74,10 @@
           </label>
         }
         <label class="fn-field fn-check"><input id="fn-group" type="checkbox" @bind="_form.IsGroup" /> @L["Group (holds other accounts, takes no entries)"]</label>
+        @if (_form.Version is not null && _form.Type == AccountType.Asset && !_form.IsGroup)
+        {
+          <label class="fn-field fn-check"><input id="fn-control" type="checkbox" @bind="_form.Receivables" /> @L["Receivables control account (customers' balances: only invoices and credit notes post to it)"]</label>
+        }
         @if (_form.Version is not null)
         {
           <label class="fn-field fn-check"><input id="fn-active" type="checkbox" @bind="_form.IsActive" /> @L["Active"]</label>
@@ -152,6 +156,7 @@
     public AccountType Type { get; set; } = AccountType.Asset;
     public bool IsGroup { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool Receivables { get; set; }
   }
 
   private sealed class ImportForm
@@ -265,7 +270,7 @@
     _form = new AccountForm
     {
       Version = a.Version, Code = a.Code, NameEn = a.NameEn, NameAr = a.NameAr, Parent = a.ParentCode ?? "",
-      Type = a.Type, IsGroup = a.IsGroup, IsActive = a.IsActive
+      Type = a.Type, IsGroup = a.IsGroup, IsActive = a.IsActive, Receivables = a.Control == AccountControl.Receivables
     };
   }
 
@@ -280,7 +285,8 @@
       if (f.Version is int version)
         await Api.UpdateAccountAsync(_company, f.Code, new AccountEdit
         {
-          Version = version, NameEn = f.NameEn, NameAr = f.NameAr, ParentCode = parent, IsGroup = f.IsGroup, IsActive = f.IsActive
+          Version = version, NameEn = f.NameEn, NameAr = f.NameAr, ParentCode = parent, IsGroup = f.IsGroup, IsActive = f.IsActive,
+          Control = f.Receivables && f.Type == AccountType.Asset && !f.IsGroup ? AccountControl.Receivables : AccountControl.None
         });
       else
         await Api.CreateAccountAsync(_company, new NewAccount

@@ -22,7 +22,7 @@ public sealed class FiscalYearTests
         year.Periods[7].EndDate.ShouldBe(new DateOnly(2027, 2, 28));
         year.PeriodOf(new DateOnly(2026, 8, 31))!.Number.ShouldBe(2);
         year.PeriodOf(new DateOnly(2027, 7, 1)).ShouldBeNull();
-        year.Numbering.Single().Prefix.ShouldBe("JV");
+        year.Numbering.Single(c => c.DocumentType == DocumentTypes.Journal).Prefix.ShouldBe("JV");
     }
 
     [Theory]
@@ -53,7 +53,7 @@ public sealed class FiscalYearTests
 
         var next = FiscalYear.Create("HQ", "2028", new DateOnly(2027, 7, 1), 12, first);
 
-        next.Numbering.Single().Prefix.ShouldBe("QD");
+        next.Numbering.Single(c => c.DocumentType == DocumentTypes.Journal).Prefix.ShouldBe("QD");
         NumberCounter.Format("QD", "2028", 7).ShouldBe("QD-2028-000007");
     }
 

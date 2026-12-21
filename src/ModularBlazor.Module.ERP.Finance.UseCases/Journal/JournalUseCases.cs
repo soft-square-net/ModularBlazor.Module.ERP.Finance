@@ -5,7 +5,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 
-public sealed record LineDto(string Account, string Description, decimal Debit, decimal Credit, string? CostCentre);
+public sealed record LineDto(string Account, string Description, decimal Debit, decimal Credit, string? CostCentre, string? Party = null);
 
 public sealed record EntrySummaryDto(
     int Id, string? Number, DateOnly Date, string Description, EntryStatus Status, decimal Total, string Currency,
@@ -17,7 +17,7 @@ public sealed record EntryDto(
 {
     public static EntryDto From(JournalEntry e) => new(
         e.Id, e.Number, e.Date, e.Description, e.Status, e.Currency, e.ReversesNumber, e.ReversedByNumber, e.Version,
-        [.. e.Lines.OrderBy(l => l.LineNumber).Select(l => new LineDto(l.AccountCode, l.Description, l.Debit, l.Credit, l.CostCentre))], e.IsOpening);
+        [.. e.Lines.OrderBy(l => l.LineNumber).Select(l => new LineDto(l.AccountCode, l.Description, l.Debit, l.Credit, l.CostCentre, l.PartyCode))], e.IsOpening);
 }
 
 public sealed record JournalPageDto(IReadOnlyList<EntrySummaryDto> Items, int Total);
@@ -145,6 +145,8 @@ public sealed class ReverseEntryHandler(
             if (await entries.FirstOrDefaultAsync(new JournalEntrySpec(command.Company.ToUpperInvariant(), command.Id), token) is not { } entry)
                 return Result<EntryDto>.NotFound("There is no such entry.");
             if (entry.Version != command.Version) return Result<EntryDto>.Conflict(Stale.Message("The entry"));
+            if (entry.IsDocumentEntry)
+                return Result<EntryDto>.Conflict($"{entry.Number} was made by a document; take it back with a credit note.");
 
             var reversal = entry.Reversal(command.Date, command.Description, access.UserId);
             if (await poster.PostAsync(reversal, token) is { } refusal) return refusal.ToResult<EntryDto>();

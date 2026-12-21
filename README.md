@@ -162,6 +162,39 @@ cannot even be read (no document, or a source module that is not the sender) end
 | `GET /posting-requests/{company}?status` (newest 100) | `erp-finance.posting.read` |
 | `POST /posting-requests/{company}/{id}/retry` and `/dismiss` | `erp-finance.journal.post` |
 
+## Customer invoices and credit notes
+
+A document is a **draft** (written, changed, removed), then **approved**, then **posted**. Posting gives it its number
+(`INV-2027-000001`, `CN-2027-000001`: gap-free, per company and fiscal year, from the same locked counters as journal
+numbers) and its journal entry, in one transaction; a refusal gives the number back. After that nothing changes: a mistake
+is corrected by a **credit note**.
+
+- **Lines**: description, quantity, unit price, discount percent, tax code and revenue account. Net = quantity x price x
+  (1 - discount / 100) and tax = net x rate / 100, each rounded half away from zero to 2 decimals **per line**; the
+  document is the sum of its lines. The tax code's rate is kept on the line when it is written.
+- **Customer, tax codes, payment term** come from MasterData (asked as the caller, through `Finance:ApiBaseUrl`); the
+  document keeps the customer's name and tax number as they were. The due date is the payment term's (the customer's,
+  unless one is given); a date typed wins.
+- **Credit notes** name a posted invoice of the same customer, and all the credit notes of an invoice together never
+  exceed its total.
+- **Books**: the entry debits Receivables (with the customer on the line), credits the tax accounts and credits the revenue
+  accounts the lines name; a credit note is the same with debit and credit swapped. The accounts of Receivables and of
+  each tax code come from the company's **posting rules** of the document type `sales-invoice`: the role `receivable`,
+  and `tax-<code>` (for example `tax-vat14`). Mark the receivables account as the **control account** in the chart.
+- **Control accounts**: a journal entry written by hand is refused when a line is on a control account; only documents
+  post there, and every such line has its customer. A document's entry is not reversed by hand either: use a credit note.
+- Approving needs `erp-finance.sales.approve`, posting `erp-finance.sales.post`; the writer may approve their own document
+  when they hold both.
+
+| Endpoint | Permission |
+| --- | --- |
+| `GET /sales/{company}?kind&status&party&skip&take`, `GET /sales/{company}/{id}`, `GET /sales/lookups/customers`, `GET /sales/lookups/tax-codes` | `erp-finance.sales.read` |
+| `POST /sales/{company}`, `PUT` and `DELETE /sales/{company}/{id}`, `POST .../return-to-draft` | `erp-finance.sales.write` |
+| `POST /sales/{company}/{id}/approve` | `erp-finance.sales.approve` |
+| `POST /sales/{company}/{id}/post` | `erp-finance.sales.post` |
+
+Posting publishes `erp-finance.sales-posted.v1` (company, kind, number, dates, customer, net, tax, gross, entry number).
+
 ## MasterData
 
 Companies belong to `ModularBlazor.Module.ERP.MasterData`, so install it first. Finance keeps a copy of each company it

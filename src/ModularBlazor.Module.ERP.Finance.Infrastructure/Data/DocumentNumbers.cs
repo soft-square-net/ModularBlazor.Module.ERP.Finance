@@ -24,7 +24,14 @@ public sealed class DocumentNumbers(FinanceDbContext db) : IDocumentNumbers
 
         var counter = db.Set<NumberCounter>().Where(c => c.FiscalYearId == year.Id && c.DocumentType == documentType);
         if (await counter.ExecuteUpdateAsync(s => s.SetProperty(c => c.LastNumber, c => c.LastNumber + 1), ct) == 0)
-            throw new DomainException($"The year {year.Code} does not number '{documentType}'.");
+        {
+            // A year made before this kind of document existed has no counter for it yet: give it the usual one, then count.
+            if (!DocumentTypes.DefaultPrefixes.ContainsKey(documentType)) throw new DomainException($"The year {year.Code} does not number '{documentType}'.");
+            var tracked = await db.FiscalYears.Include(y => y.Numbering).SingleAsync(y => y.Id == year.Id, ct);
+            if (tracked.EnsureNumbering()) await db.SaveChangesAsync(ct);
+            if (await counter.ExecuteUpdateAsync(s => s.SetProperty(c => c.LastNumber, c => c.LastNumber + 1), ct) == 0)
+                throw new DomainException($"The year {year.Code} does not number '{documentType}'.");
+        }
 
         var issued = await counter.Select(c => new { c.Prefix, c.LastNumber }).SingleAsync(ct);
         return NumberCounter.Format(issued.Prefix, year.Code, issued.LastNumber);

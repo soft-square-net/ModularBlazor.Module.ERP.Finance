@@ -6,6 +6,12 @@ public static class Rules
     public const int NameMaxLength = 200;
     public const int CompanyCodeMaxLength = 20;
     public const int AccountCodeMaxLength = 20;
+    public const int PartyCodeMaxLength = 20;
+
+    /// <summary>Documents are in the company's currency, kept to 2 decimals; each line is rounded, half away from zero.</summary>
+    public const int MoneyDecimals = 2;
+
+    public static decimal Money(decimal amount) => decimal.Round(amount, MoneyDecimals, MidpointRounding.AwayFromZero);
 
     /// <summary>An account code: English digits, letters, dots or hyphens, upper case.</summary>
     public static string AccountCode(string? code)

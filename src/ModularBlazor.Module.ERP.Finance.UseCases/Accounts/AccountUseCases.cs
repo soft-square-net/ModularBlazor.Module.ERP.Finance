@@ -7,9 +7,10 @@ using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
 
 public sealed record AccountDto(
-    string Code, string NameEn, string NameAr, AccountType Type, string? ParentCode, bool IsGroup, bool IsActive, int Version)
+    string Code, string NameEn, string NameAr, AccountType Type, string? ParentCode, bool IsGroup, bool IsActive, int Version,
+    AccountControl Control = AccountControl.None)
 {
-    public static AccountDto From(Account a) => new(a.Code, a.NameEn, a.NameAr, a.Type, a.ParentCode, a.IsGroup, a.IsActive, a.Version);
+    public static AccountDto From(Account a) => new(a.Code, a.NameEn, a.NameAr, a.Type, a.ParentCode, a.IsGroup, a.IsActive, a.Version, a.Control);
 }
 
 public sealed record ListAccountsQuery(string Company) : IQuery<Result<IReadOnlyList<AccountDto>>>;
@@ -53,7 +54,8 @@ public sealed class CreateAccountHandler(
 }
 
 public sealed record UpdateAccountCommand(
-    string Company, string Code, int Version, string? NameEn, string? NameAr, string? ParentCode, bool IsGroup, bool IsActive)
+    string Company, string Code, int Version, string? NameEn, string? NameAr, string? ParentCode, bool IsGroup, bool IsActive,
+    AccountControl Control = AccountControl.None)
     : ICommand<Result<AccountDto>>;
 
 public sealed class UpdateAccountHandler(IRepository<Account> accounts, IReadRepository<JournalEntry> entries, IIntegrationEvents events)
@@ -70,7 +72,10 @@ public sealed class UpdateAccountHandler(IRepository<Account> accounts, IReadRep
             return Result<AccountDto>.Conflict($"{account.Code} has journal entries, so it stays a posting account.");
 
         // Nothing is saved unless every check passes: the change is only on the tracked object.
-        account.Update(command.NameEn, command.NameAr, command.IsGroup, command.IsActive, command.ParentCode);
+        if (command.Control != AccountControl.None && account.Control != command.Control
+            && await entries.AnyAsync(new EntriesOnAccountSpec(account.CompanyCode, account.Code), ct))
+            return Result<AccountDto>.Conflict($"{account.Code} has journal entries without a customer, so it cannot become a control account.");
+        account.Update(command.NameEn, command.NameAr, command.IsGroup, command.IsActive, command.ParentCode, command.Control);
         // A move also changes how deep the accounts under it are.
         var wrong = ChartRules.Check(account, chart) ?? chart.Values.Select(a => ChartRules.Check(a, chart)).FirstOrDefault(m => m is not null);
         if (wrong is not null) return Result<AccountDto>.Invalid(new ValidationError("parentCode", wrong));

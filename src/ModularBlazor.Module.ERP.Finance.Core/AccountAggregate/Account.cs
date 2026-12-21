@@ -10,6 +10,15 @@ public enum AccountType
     Expense = 5
 }
 
+/// <summary>What a control account holds the total of: only documents post to it, each line with its party.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<AccountControl>))]
+public enum AccountControl
+{
+    /// <summary>An ordinary account.</summary>
+    None = 0,
+    Receivables = 1
+}
+
 /// <summary>
 /// One account of a company's chart. A group holds other accounts and takes no entries; a posting account takes entries
 /// and holds nothing. The code and the type never change: documents and reports rely on them.
@@ -29,6 +38,9 @@ public sealed class Account : AggregateRoot<int>, ITenantOwned
     public string? ParentCode { get; private set; }
     public bool IsGroup { get; private set; }
     public bool IsActive { get; private set; }
+
+    /// <summary>Set for a control account: manual entries are refused, and every line has a party.</summary>
+    public AccountControl Control { get; private set; }
     public int Version { get; private set; }
 
     public static Account Create(string companyCode, string code, string? nameEn, string? nameAr, AccountType type, bool isGroup, string? parentCode = null)
@@ -43,8 +55,13 @@ public sealed class Account : AggregateRoot<int>, ITenantOwned
         return account;
     }
 
-    public void Update(string? nameEn, string? nameAr, bool isGroup, bool isActive, string? parentCode)
+    public void Update(string? nameEn, string? nameAr, bool isGroup, bool isActive, string? parentCode, AccountControl control = AccountControl.None)
     {
+        if (!Enum.IsDefined(control)) throw new DomainException("Choose a control kind that exists.");
+        if (control == AccountControl.Receivables && Type != AccountType.Asset)
+            throw new DomainException("Receivables are an asset, so only an asset account is their control account.");
+        if (control != AccountControl.None && isGroup) throw new DomainException("A group takes no entries, so it cannot be a control account.");
+        Control = control;
         (NameEn, NameAr) = Rules.Names(nameEn, nameAr);
         ParentCode = string.IsNullOrWhiteSpace(parentCode) ? null : Rules.AccountCode(parentCode);
         (IsGroup, IsActive) = (isGroup, isActive);
