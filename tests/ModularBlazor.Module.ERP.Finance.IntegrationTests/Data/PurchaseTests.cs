@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.OrderAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
@@ -18,7 +19,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
 namespace ModularBlazor.Module.ERP.Finance.IntegrationTests.Data;
 
 /// <summary>Supplier bills and debit notes as the handlers run them, on PostgreSQL. Each test uses a tenant of its own.</summary>
-public sealed class PurchaseTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
+public sealed partial class PurchaseTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateOnly Day = new(2027, 3, 15);
@@ -43,6 +44,7 @@ public sealed class PurchaseTests(PostgreSqlDatabase database) : IClassFixture<P
     {
         public readonly Caller Access = new(user);
         private readonly NoEvents _events = new();
+        public List<(string Type, object Data)> Published => _events.Published;
 
         public Poster Poster => new(new EfRepository<Account>(context), new PostingPeriods(context), new DocumentNumbers(context), Access,
             _events, TimeProvider.System);
@@ -51,14 +53,16 @@ public sealed class PurchaseTests(PostgreSqlDatabase database) : IClassFixture<P
 
         public PurchaseInputs Inputs => new(new Masters(), new Masters(), new Masters(), new EfRepository<Account>(context));
 
+        public BillMatching Matching => new(new EfRepository<OrderCopy>(context));
+
         public CreatePurchaseHandler Create => new(new EfRepository<PurchaseDocument>(context),
-            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Booking, Access);
+            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Booking, Matching, Access);
 
-        public UpdatePurchaseHandler Update => new(new EfRepository<PurchaseDocument>(context), Inputs, Booking);
+        public UpdatePurchaseHandler Update => new(new EfRepository<PurchaseDocument>(context), Inputs, Booking, Matching);
 
-        public ApprovePurchaseHandler Approve => new(new EfRepository<PurchaseDocument>(context), Booking, Access, TimeProvider.System);
+        public ApprovePurchaseHandler Approve => new(new EfRepository<PurchaseDocument>(context), Booking, Matching, Access, TimeProvider.System);
 
-        public PostPurchaseHandler Post => new(new EfRepository<PurchaseDocument>(context), new EfRepository<JournalEntry>(context), Booking, Poster,
+        public PostPurchaseHandler Post => new(new EfRepository<PurchaseDocument>(context), new EfRepository<JournalEntry>(context), Booking, Matching, Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
     }
 
@@ -260,6 +264,12 @@ public sealed class PurchaseTests(PostgreSqlDatabase database) : IClassFixture<P
 
     private sealed class NoEvents : IIntegrationEvents
     {
-        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null) => null!;
+        public List<(string Type, object Data)> Published { get; } = [];
+
+        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null)
+        {
+            Published.Add((type, data));
+            return null!;
+        }
     }
 }

@@ -31,6 +31,7 @@ public sealed class PurchaseInputs(
             var chart = (await accounts.ListAsync(new ChartSpec(companyCode), ct)).ToDictionary(a => a.Code);
             for (var i = 0; i < lines.Count; i++)
             {
+                if (!string.IsNullOrWhiteSpace(lines[i].Order)) continue; // a matched line is booked to goods received not invoiced
                 var account = lines[i].ExpenseAccount?.Trim().ToUpperInvariant() ?? "";
                 var wrong = !chart.TryGetValue(account, out var found) ? "there is no such account"
                     : found.IsGroup || !found.IsActive ? "choose an active posting account"
@@ -116,8 +117,24 @@ public sealed class PurchaseBooking(IReadRepository<PostingRule> rules, IReadRep
         }
 
         // Expenses are booked where each line says; a bill debits them, a debit note credits them.
-        foreach (var expense in document.Lines.Where(l => l.Net != 0).GroupBy(l => l.ExpenseAccount).OrderBy(g => g.Key))
+        foreach (var expense in document.Lines.Where(l => l.Net != 0 && !l.IsMatched).GroupBy(l => l.ExpenseAccount).OrderBy(g => g.Key))
             lines.Add(Line(expense.Key, label, sign * expense.Sum(l => l.Net), EntrySide.Debit, null));
+
+        // Matched lines clear goods received not invoiced at the order's price; what the supplier charged above or below goes to the price variance.
+        var cleared = document.Lines.Where(l => l.IsMatched).Sum(l => l.MatchedValue);
+        var variance = document.Lines.Where(l => l.IsMatched).Sum(l => l.PriceVariance);
+        if (cleared != 0)
+        {
+            if (!byRole.TryGetValue(BillMatching.GoodsReceivedRole, out var received))
+                return No("missing-rule", $"There is no posting rule for '{BillMatching.GoodsReceivedRole}' of '{RuleType}' in {company}.");
+            lines.Add(Line(received.AccountCode, label, sign * cleared, EntrySide.Debit, null));
+        }
+        if (variance != 0)
+        {
+            if (!byRole.TryGetValue(BillMatching.PriceVarianceRole, out var price))
+                return No("missing-rule", $"There is no posting rule for '{BillMatching.PriceVarianceRole}' of '{RuleType}' in {company}.");
+            lines.Add(Line(price.AccountCode, label, sign * variance, EntrySide.Debit, null));
+        }
 
         try
         {

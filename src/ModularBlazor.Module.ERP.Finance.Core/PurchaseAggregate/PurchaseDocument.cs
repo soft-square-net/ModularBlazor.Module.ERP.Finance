@@ -18,18 +18,23 @@ public enum PurchaseStatus
 }
 
 /// <summary>A line as it is typed. The tax code gives the rate; the revenue account is where the net amount is booked.</summary>
+/// <param name="Order">A bill line can be matched to a line of a Purchasing order (<paramref name="OrderLine"/>): goods that were received. The goods-received
+/// account is debited at the order's price, a difference goes to the price variance, and no expense account is given.</param>
+/// <param name="OrderPrice">The order's price, set by the server from its copy of the order; whatever is sent is replaced.</param>
 public sealed record PurchaseLineInput(
-    string? Description, decimal? Quantity, decimal? UnitPrice, decimal? DiscountPercent, string? TaxCode, string? ExpenseAccount);
+    string? Description, decimal? Quantity, decimal? UnitPrice, decimal? DiscountPercent, string? TaxCode, string? ExpenseAccount,
+    string? Order = null, int? OrderLine = null, decimal? OrderPrice = null);
 
 public sealed class PurchaseLine
 {
     private PurchaseLine() { } // EF Core
 
     internal PurchaseLine(int number, string description, decimal quantity, decimal unitPrice, decimal discount, string? taxCode,
-        decimal taxRate, string revenueAccount)
+        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null)
     {
         (LineNumber, Description, Quantity, UnitPrice, DiscountPercent, TaxCode, TaxRate, ExpenseAccount) =
             (number, description, quantity, unitPrice, discount, taxCode, taxRate, revenueAccount);
+        (OrderNumber, OrderLine, OrderUnitPrice) = (order, orderLine, orderPrice);
         Net = Rules.Money(quantity * unitPrice * (1 - discount / 100m));
         Tax = Rules.Money(Net * taxRate / 100m);
         Total = Net + Tax;
@@ -50,6 +55,22 @@ public sealed class PurchaseLine
     public decimal Net { get; private set; }
     public decimal Tax { get; private set; }
     public decimal Total { get; private set; }
+
+    /// <summary>The order and line this line bills goods of (null: an ordinary expense line).</summary>
+    public string? OrderNumber { get; private set; }
+
+    public int? OrderLine { get; private set; }
+
+    /// <summary>The order's price when the line was written: what the goods were received at.</summary>
+    public decimal? OrderUnitPrice { get; private set; }
+
+    public bool IsMatched => OrderNumber is not null;
+
+    /// <summary>What clears goods received not invoiced: the quantity at the order's price.</summary>
+    public decimal MatchedValue => OrderUnitPrice is { } price ? Rules.Money(Quantity * price) : 0m;
+
+    /// <summary>Billed above (positive) or below (negative) what the goods were received at.</summary>
+    public decimal PriceVariance => IsMatched ? Net - MatchedValue : 0m;
 }
 
 /// <summary>
@@ -195,7 +216,7 @@ public sealed class PurchaseDocument : AggregateRoot<int>, ITenantOwned
         if (text.Length > ReferenceMaxLength) throw new DomainException($"A reference is at most {ReferenceMaxLength} characters.");
         if (note.Length > TextMaxLength) throw new DomainException($"Notes are at most {TextMaxLength} characters.");
 
-        var checkedLines = lines.Select((line, i) => Check(i + 1, line, rates)).ToList();
+        var checkedLines = lines.Select((line, i) => Check(i + 1, line, rates, Kind)).ToList();
         var term = string.IsNullOrWhiteSpace(paymentTermCode) ? null : paymentTermCode.Trim().ToUpperInvariant();
 
         (PartyCode, PartyNameEn, PartyNameAr, PartyTaxNumber) = (party.Code, party.NameEn, party.NameAr, party.TaxNumber);
@@ -209,7 +230,7 @@ public sealed class PurchaseDocument : AggregateRoot<int>, ITenantOwned
         if (GrossTotal > MaxAmount) throw new DomainException("The document's total is too large.");
     }
 
-    private static PurchaseLine Check(int number, PurchaseLineInput line, IReadOnlyDictionary<string, decimal> rates)
+    private static PurchaseLine Check(int number, PurchaseLineInput line, IReadOnlyDictionary<string, decimal> rates, PurchaseKind kind)
     {
         DomainException Wrong(string what) => new($"Line {number}: {what}");
 
@@ -226,7 +247,23 @@ public sealed class PurchaseDocument : AggregateRoot<int>, ITenantOwned
         if (decimal.Round(price, 4) != price) throw Wrong("a price has at most 4 decimals.");
         if (decimal.Round(discount, 2) != discount) throw Wrong("a discount has at most 2 decimals.");
 
-        var account = Rules.AccountCode(line.ExpenseAccount);
+        string? order = null;
+        int? orderLine = null;
+        decimal? orderPrice = null;
+        string account;
+        if (!string.IsNullOrWhiteSpace(line.Order))
+        {
+            if (kind != PurchaseKind.Bill) throw Wrong("only a bill is matched to an order.");
+            if (line.OrderLine is null or <= 0) throw Wrong("choose the order line this bills.");
+            if (line.OrderPrice is not { } given || given < 0 || given > MaxAmount || decimal.Round(given, 6) != given) throw Wrong("the order's price is missing.");
+            (order, orderLine, orderPrice) = (line.Order.Trim().ToUpperInvariant(), line.OrderLine, given);
+            account = ""; // goods received not invoiced takes the net amount, not an expense account
+        }
+        else
+        {
+            if (line.OrderLine is not null) throw Wrong("an order line goes with an order.");
+            account = Rules.AccountCode(line.ExpenseAccount);
+        }
 
         string? taxCode = null;
         var rate = 0m;
@@ -236,7 +273,7 @@ public sealed class PurchaseDocument : AggregateRoot<int>, ITenantOwned
             if (!rates.TryGetValue(taxCode, out rate)) throw Wrong($"there is no tax code {taxCode}.");
         }
 
-        return new PurchaseLine(number, description, quantity, price, discount, taxCode, rate, account);
+        return new PurchaseLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice);
     }
 }
 

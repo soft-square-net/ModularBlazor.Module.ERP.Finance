@@ -104,6 +104,21 @@
         <label class="fn-field">@L["Reference"]<input id="fn-reference" class="mud-input-slot" dir="auto" maxlength="100" @bind="_reference" disabled="@(!Editable)" /></label>
         <label class="fn-field fn-grow">@L["Notes"]<input id="fn-notes" class="mud-input-slot" dir="auto" maxlength="500" @bind="_notes" disabled="@(!Editable)" /></label>
       </div>
+      @if (_kind == PurchaseKind.Bill && Editable)
+      {
+        <div class="fn-entry-head">
+          <label class="fn-field">@L["Bill goods of purchase order"]
+            <select id="fn-order" class="mud-input-slot" value="" @onchange="ChooseOrderAsync" disabled="@Busy">
+              <option value="">@L["Choose an order"]</option>
+              @foreach (var o in _orders.Where(o => _party.Trim().Length == 0 || o.SupplierCode == _party.Trim().ToUpperInvariant()))
+              {
+                <option value="@o.Number">@($"{o.Number} - {o.SupplierCode}")</option>
+              }
+            </select>
+          </label>
+        </div>
+        <p id="fn-order-note" class="mud-typography mud-typography-caption fn-muted">@L["An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance."]</p>
+      }
       <p class="mud-typography mud-typography-caption fn-muted">@L["Leave the due date empty to work it out from the payment term (the supplier's, unless one is typed)."]</p>
 
       <MudTailLinesGrid @key="_key" @ref="_grid" Columns="Columns" Lists="_lists" Rows="_rows" Decimals="_decimals"
@@ -227,6 +242,7 @@
   private List<AccountDto> _accounts = [];
   private List<TaxChoiceDto> _taxes = [];
   private List<SupplierDto> _suppliers = [];
+  private List<OrderSummary> _orders = [];
   private List<PurchaseSummaryDto> _bills = [];
   private IReadOnlyDictionary<string, IReadOnlyList<DocumentListItem>> _lists = new Dictionary<string, IReadOnlyList<DocumentListItem>>();
 
@@ -257,7 +273,9 @@
     new() { Key = "price", Title = L["Price"], Role = DocumentColumnRole.Price, Required = true },
     new() { Key = "discount", Title = L["Discount %"], Role = DocumentColumnRole.Discount },
     new() { Key = "tax", Title = L["Tax"], Role = DocumentColumnRole.Tax, List = "tax" },
-    new() { Key = "account", Title = L["Expense account"], Type = DocumentColumnType.Code, List = "expense", ShowName = true, Required = true },
+    new() { Key = "account", Title = L["Expense account"], Type = DocumentColumnType.Code, List = "expense", ShowName = true },
+    new() { Key = "order", Title = L["Order"], Type = DocumentColumnType.Text },
+    new() { Key = "orderLine", Title = L["Order line"], Type = DocumentColumnType.Number, Decimals = 0 },
     new() { Key = "net", Title = L["Net"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Net },
     new() { Key = "taxAmount", Title = L["Tax amount"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Tax },
     new() { Key = "total", Title = L["Total"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Gross },
@@ -348,8 +366,32 @@
       await RunAsync(async () => _bills = [.. (await Api.ListPurchasesAsync(_company, PurchaseKind.Bill, PurchaseStatus.Posted, null, 0, 100)).Items]);
       if (Error is not null) return;
     }
+    if (kind == PurchaseKind.Bill)
+      await RunAsync(async () => _orders = [.. await Api.ListOrdersAsync(_company, null, true)], toast: false);
     Show(null, kind);
   }
+
+  /// <summary>Adds the lines of an order that were received and not yet billed: the order's price, no expense account.</summary>
+  private Task ChooseOrderAsync(ChangeEventArgs e) => RunAsync(async () =>
+  {
+    var number = e.Value?.ToString() ?? "";
+    if (number.Length == 0 || _grid is null) return;
+    var order = await Api.GetOrderAsync(_company, number);
+    if (_party.Trim().Length == 0) _party = order.SupplierCode;
+    var rows = (await _grid.GetRowsAsync()).Where(r => r.Text("description").Length + r.Text("order").Length + r.Text("account").Length > 0).ToList();
+    foreach (var l in order.Lines.Where(l => l.Billable > 0))
+    {
+      if (rows.Any(r => r.Text("order") == order.Number && r.Text("orderLine") == l.LineNumber.ToString(CultureInfo.InvariantCulture))) continue;
+      rows.Add(new DocumentLine { Id = Guid.NewGuid().ToString("N") }
+        .With("description", l.ItemCode)
+        .With("quantity", l.Billable.ToString("0.####", CultureInfo.InvariantCulture))
+        .With("price", l.UnitPrice.ToString("0.######", CultureInfo.InvariantCulture))
+        .With("order", order.Number)
+        .With("orderLine", l.LineNumber.ToString(CultureInfo.InvariantCulture)));
+    }
+    _rows = rows;
+    _key++;
+  }, toast: false);
 
   private Task OpenAsync(int id) => RunAsync(async () => Show(await Api.GetPurchaseAsync(_company, id), null));
 
@@ -377,7 +419,9 @@
       .With("price", l.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture))
       .With("discount", l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture))
       .With("tax", l.TaxCode)
-      .With("account", l.ExpenseAccount);
+      .With("account", l.ExpenseAccount)
+      .With("order", l.OrderNumber)
+      .With("orderLine", l.OrderLine?.ToString(CultureInfo.InvariantCulture));
 
   private static List<PurchaseLineInput> ToInput(IEnumerable<DocumentLine> rows) =>
   [
@@ -388,7 +432,11 @@
       UnitPrice = r.Decimal("price"),
       DiscountPercent = r.Decimal("discount"),
       TaxCode = r.Text("tax").Length == 0 ? null : r.Text("tax"),
-      ExpenseAccount = r.Text("account")
+      ExpenseAccount = r.Text("account").Length == 0 && r.Text("order").Length == 0
+        ? throw new InvalidOperationException("Choose an expense account for each line that is not matched to an order.")
+        : r.Text("account"),
+      Order = r.Text("order").Length == 0 ? null : r.Text("order"),
+      OrderLine = int.TryParse(r.Text("orderLine"), NumberStyles.None, CultureInfo.InvariantCulture, out var orderLine) ? orderLine : null
     })
   ];
 

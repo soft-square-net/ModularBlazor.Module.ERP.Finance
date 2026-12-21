@@ -211,6 +211,27 @@ The mirror of customer invoices, for what the company buys: draft, **approved**,
 - Permissions `erp-finance.purchases.read`, `.write`, `.approve`, `.post`; endpoints under `/purchases` as `/sales`
   (with `GET /purchases/lookups/suppliers`); posting publishes `erp-finance.purchase-posted.v1`.
 
+### Matching a bill to received goods (G8)
+
+A line of a **bill** (not a debit note) can name a line of a Purchasing order (`order` and `orderLine`, or *Bill goods of
+purchase order* on the Supplier bills screen). Finance keeps a copy of Purchasing's orders (`erp-purchasing.order-changed.v1`,
+with what was received) and counts what posted bills claimed.
+
+- A matched line bills at most what was **received and not yet billed** on that order line, of an order of the **same
+  supplier**. The check runs when the draft is saved, when it is approved, and again inside the posting transaction, so two
+  bills cannot claim the same goods.
+- The order's price is read from the copy (what is sent is replaced). The line takes **no expense account**: posting
+  debits the role **`goods-received`** (goods received, not invoiced) by the quantity at the order's price, and any
+  difference between that and what the supplier charged (the line's net after discount) goes to the role
+  **`price-variance`** (a debit when the supplier charged more, a credit when less). Payable and tax are booked as for any bill.
+  **The accountant adds the rules `goods-received` and `price-variance` for type `purchase-bill`** (the first to the account
+  Inventory's receipts credit); a matched bill without them is refused when approved. Ordinary lines on the same bill go to
+  their expense accounts as before.
+- Posting publishes `erp-finance.order-billed.v1` (bill, order, order line, quantity, net, matched value) and moves the
+  billed quantity on the copy; Purchasing records it on the order. `GET /orders/{company}?supplier=&billableOnly=` and
+  `GET /orders/{company}/{number}` (permission `erp-finance.purchases.read`) list the orders and what is left to bill.
+- Debit notes are booked to expense accounts as before; returning goods that were matched is not covered yet.
+
 ## Bank accounts, receipts and payments
 
 - **Bank accounts and cash boxes** (`/bank-accounts`): each names the ledger account that holds its balance: an active

@@ -300,6 +300,57 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.SqlSer
                     b.ToTable("journal_entries", "erp_finance");
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.OrderAggregate.OrderCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("SourceVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("SupplierCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Number")
+                        .IsUnique();
+
+                    b.ToTable("purchase_orders", "erp_finance");
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.PostingAggregate.PostingRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -1108,6 +1159,56 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.SqlSer
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.OrderAggregate.OrderCopy", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.OrderAggregate.OrderLineCopy", "Lines", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<decimal>("BilledQuantity")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("decimal(19,4)");
+
+                            b1.Property<string>("ItemCode")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("nvarchar(30)");
+
+                            b1.Property<int>("LineNumber")
+                                .HasColumnType("int");
+
+                            b1.Property<int>("OrderCopyId")
+                                .HasColumnType("int");
+
+                            b1.Property<decimal>("Quantity")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("decimal(19,4)");
+
+                            b1.Property<decimal>("ReceivedQuantity")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("decimal(19,4)");
+
+                            b1.Property<decimal>("UnitPrice")
+                                .HasPrecision(19, 6)
+                                .HasColumnType("decimal(19,6)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("OrderCopyId");
+
+                            b1.ToTable("purchase_order_lines", "erp_finance");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderCopyId");
+                        });
+
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate.PurchaseDocument", b =>
                 {
                     b.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate.PurchaseLine", "Lines", b1 =>
@@ -1138,6 +1239,17 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.SqlSer
                             b1.Property<decimal>("Net")
                                 .HasPrecision(19, 4)
                                 .HasColumnType("decimal(19,4)");
+
+                            b1.Property<int?>("OrderLine")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("OrderNumber")
+                                .HasMaxLength(40)
+                                .HasColumnType("nvarchar(40)");
+
+                            b1.Property<decimal?>("OrderUnitPrice")
+                                .HasPrecision(19, 6)
+                                .HasColumnType("decimal(19,6)");
 
                             b1.Property<int>("PurchaseDocumentId")
                                 .HasColumnType("int");

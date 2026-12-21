@@ -12,7 +12,8 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
 
 public sealed record PurchaseLineDto(
     int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, string? TaxCode, decimal TaxRate,
-    string ExpenseAccount, decimal Net, decimal Tax, decimal Total);
+    string ExpenseAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice,
+    decimal MatchedValue, decimal PriceVariance);
 
 public sealed record PurchaseSummaryDto(
     int Id, PurchaseKind Kind, string? Number, PurchaseStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
@@ -29,7 +30,8 @@ public sealed record PurchaseDto(
         d.PaymentTermCode, d.Reference, d.Notes, d.OriginalId, d.OriginalNumber, d.NetTotal, d.TaxTotal, d.GrossTotal, d.EntryNumber,
         d.CreatedBy, d.ApprovedBy, d.PostedBy, d.PostedAt, d.Version,
         [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new PurchaseLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice,
-            l.DiscountPercent, l.TaxCode, l.TaxRate, l.ExpenseAccount, l.Net, l.Tax, l.Total))]);
+            l.DiscountPercent, l.TaxCode, l.TaxRate, l.ExpenseAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.MatchedValue,
+            l.PriceVariance))]);
 
     public static PurchaseSummaryDto Summary(PurchaseDocument d) => new(d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode,
         d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber, d.SupplierNumber);
@@ -71,7 +73,7 @@ public sealed record CreatePurchaseCommand(
     string? Notes, int? OriginalId, IReadOnlyList<PurchaseLineInput> Lines) : ICommand<Result<PurchaseDto>>;
 
 public sealed class CreatePurchaseHandler(
-    IRepository<PurchaseDocument> documents, CompanyDirectory companies, PurchaseInputs inputs, PurchaseBooking booking, IAccessScopes access)
+    IRepository<PurchaseDocument> documents, CompanyDirectory companies, PurchaseInputs inputs, PurchaseBooking booking, BillMatching matching, IAccessScopes access)
     : ICommandHandler<CreatePurchaseCommand, Result<PurchaseDto>>
 {
     public async ValueTask<Result<PurchaseDto>> Handle(CreatePurchaseCommand command, CancellationToken ct)
@@ -94,12 +96,15 @@ public sealed class CreatePurchaseHandler(
         var prepared = await inputs.PrepareAsync(company.Code, partyCode ?? "", command.Date, command.DueDate, command.PaymentTermCode, command.Lines, ct);
         if (!prepared.IsSuccess) return prepared.As<PreparedPurchase, PurchaseDto>();
 
+        var matched = await matching.PrepareAsync(company.Code, prepared.Value.Party.Code, command.Kind, command.Lines, ct);
+        if (!matched.IsSuccess) return matched.As<IReadOnlyList<PurchaseLineInput>, PurchaseDto>();
+
         if (await booking.IsDuplicateAsync(company.Code, prepared.Value.Party.Code, command.Kind, command.SupplierNumber, 0, ct))
             return Result<PurchaseDto>.Conflict($"The supplier's number {command.SupplierNumber!.Trim()} was already entered for {prepared.Value.Party.Code}.");
 
         var document = PurchaseDocument.Create(command.Kind, company.Code, company.BaseCurrency, prepared.Value.Party, command.SupplierNumber, command.Date,
             prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference, command.Notes, command.OriginalId, originalNumber,
-            command.Lines, prepared.Value.Rates, access.UserId);
+            matched.Value, prepared.Value.Rates, access.UserId);
         await documents.AddAsync(document, ct);
         return PurchaseDto.From(document);
     }
@@ -109,7 +114,7 @@ public sealed record UpdatePurchaseCommand(
     string Company, int Id, int Version, string? PartyCode, string? SupplierNumber, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference,
     string? Notes, IReadOnlyList<PurchaseLineInput> Lines) : ICommand<Result<PurchaseDto>>;
 
-public sealed class UpdatePurchaseHandler(IRepository<PurchaseDocument> documents, PurchaseInputs inputs, PurchaseBooking booking) : ICommandHandler<UpdatePurchaseCommand, Result<PurchaseDto>>
+public sealed class UpdatePurchaseHandler(IRepository<PurchaseDocument> documents, PurchaseInputs inputs, PurchaseBooking booking, BillMatching matching) : ICommandHandler<UpdatePurchaseCommand, Result<PurchaseDto>>
 {
     public async ValueTask<Result<PurchaseDto>> Handle(UpdatePurchaseCommand command, CancellationToken ct)
     {
@@ -124,11 +129,14 @@ public sealed class UpdatePurchaseHandler(IRepository<PurchaseDocument> document
         var prepared = await inputs.PrepareAsync(company, partyCode ?? "", command.Date, command.DueDate, command.PaymentTermCode, command.Lines, ct);
         if (!prepared.IsSuccess) return prepared.As<PreparedPurchase, PurchaseDto>();
 
+        var matched = await matching.PrepareAsync(company, prepared.Value.Party.Code, document.Kind, command.Lines, ct);
+        if (!matched.IsSuccess) return matched.As<IReadOnlyList<PurchaseLineInput>, PurchaseDto>();
+
         if (await booking.IsDuplicateAsync(company, prepared.Value.Party.Code, document.Kind, command.SupplierNumber, document.Id, ct))
             return Result<PurchaseDto>.Conflict($"The supplier's number {command.SupplierNumber!.Trim()} was already entered for {prepared.Value.Party.Code}.");
 
         document.Update(prepared.Value.Party, command.SupplierNumber, command.Date, prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference,
-            command.Notes, command.Lines, prepared.Value.Rates);
+            command.Notes, matched.Value, prepared.Value.Rates);
         await documents.UpdateAsync(document, ct);
         return PurchaseDto.From(document);
     }
@@ -154,7 +162,7 @@ public sealed class DeletePurchaseHandler(IRepository<PurchaseDocument> document
 public sealed record ApprovePurchaseCommand(string Company, int Id, int Version) : ICommand<Result<PurchaseDto>>;
 
 public sealed class ApprovePurchaseHandler(
-    IRepository<PurchaseDocument> documents, PurchaseBooking booking, IAccessScopes access, TimeProvider clock)
+    IRepository<PurchaseDocument> documents, PurchaseBooking booking, BillMatching matching, IAccessScopes access, TimeProvider clock)
     : ICommandHandler<ApprovePurchaseCommand, Result<PurchaseDto>>
 {
     public async ValueTask<Result<PurchaseDto>> Handle(ApprovePurchaseCommand command, CancellationToken ct)
@@ -168,6 +176,8 @@ public sealed class ApprovePurchaseHandler(
             return Result<PurchaseDto>.Conflict("A document is approved by someone other than the one who wrote it.");
         if (await booking.IsDuplicateAsync(document.CompanyCode, document.PartyCode, document.Kind, document.SupplierNumber, document.Id, ct))
             return Result<PurchaseDto>.Conflict($"The supplier's number {document.SupplierNumber} was already entered for {document.PartyCode}.");
+
+        if (await matching.CheckAsync(document, ct) is { } unmatched) return Result<PurchaseDto>.Conflict(unmatched);
 
         var (_, refusal) = await booking.BuildAsync(document, null, access.UserId, ct);
         refusal ??= await booking.CheckDebitNoteAsync(document, ct);
@@ -203,7 +213,7 @@ public sealed class ReturnPurchaseToDraftHandler(IRepository<PurchaseDocument> d
 public sealed record PostPurchaseCommand(string Company, int Id, int Version) : ICommand<Result<PurchaseDto>>;
 
 public sealed class PostPurchaseHandler(
-    IRepository<PurchaseDocument> documents, IRepository<JournalEntry> entries, PurchaseBooking booking, Poster poster, IDocumentNumbers numbers,
+    IRepository<PurchaseDocument> documents, IRepository<JournalEntry> entries, PurchaseBooking booking, BillMatching matching, Poster poster, IDocumentNumbers numbers,
     ITransactions transactions, IIntegrationEvents events, IAccessScopes access, TimeProvider clock)
     : ICommandHandler<PostPurchaseCommand, Result<PurchaseDto>>
 {
@@ -218,6 +228,10 @@ public sealed class PostPurchaseHandler(
 
             if (await booking.CheckDebitNoteAsync(document, token) is { } credit) return credit.ToResult<PurchaseDto>();
 
+            // Another bill may have claimed the goods since this one was approved: look again, inside the transaction.
+            var (unmatched, orders) = await matching.CheckLoadedAsync(document, token);
+            if (unmatched is not null) return Result<PurchaseDto>.Conflict(unmatched);
+
             var type = document.Kind == PurchaseKind.Bill ? DocumentTypes.PurchaseBill : DocumentTypes.DebitNote;
             var number = await numbers.NextAsync(document.CompanyCode, type, document.Date, token);
 
@@ -226,6 +240,7 @@ public sealed class PostPurchaseHandler(
             if (refusal is not null) return refusal.ToResult<PurchaseDto>();
 
             document.Post(number, entry!.Number!, access.UserId, clock.GetUtcNow());
+            BillMatching.Bill(events, document, number, orders);
             events.Publish(FinanceEvents.PurchasePosted,
                 new PurchasePosted(document.CompanyCode, document.Kind == PurchaseKind.Bill ? "bill" : "debit-note", number, document.SupplierNumber, document.Date,
                     document.DueDate, document.PartyCode, document.Currency, document.NetTotal, document.TaxTotal, document.GrossTotal,

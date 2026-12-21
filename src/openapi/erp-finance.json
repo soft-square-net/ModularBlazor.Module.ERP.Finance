@@ -2215,6 +2215,92 @@
         }
       }
     },
+    "/api/erp-finance/orders/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListOrders",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplier",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "billableOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/orders/{company}/{number}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetOrder",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/purchases/{company}": {
       "get": {
         "tags": [
@@ -5162,6 +5248,104 @@
           }
         }
       },
+      "OrderLineView": {
+        "required": [
+          "lineNumber",
+          "itemCode",
+          "quantity",
+          "unitPrice",
+          "receivedQuantity",
+          "billedQuantity",
+          "billable"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "receivedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "billedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "billable": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "OrderSummary": {
+        "required": [
+          "number",
+          "status",
+          "supplierCode",
+          "currency",
+          "hasBillable"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "supplierCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "hasBillable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderView": {
+        "required": [
+          "number",
+          "status",
+          "supplierCode",
+          "currency",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "supplierCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineView"
+            }
+          }
+        }
+      },
       "PeriodDto": {
         "required": [
           "number",
@@ -5621,7 +5805,12 @@
           "expenseAccount",
           "net",
           "tax",
-          "total"
+          "total",
+          "orderNumber",
+          "orderLine",
+          "orderUnitPrice",
+          "matchedValue",
+          "priceVariance"
         ],
         "type": "object",
         "properties": {
@@ -5666,6 +5855,34 @@
             "format": "double"
           },
           "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderLine": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "orderUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "matchedValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "priceVariance": {
             "type": "number",
             "format": "double"
           }
@@ -5720,6 +5937,26 @@
               "null",
               "string"
             ]
+          },
+          "order": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderLine": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "orderPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

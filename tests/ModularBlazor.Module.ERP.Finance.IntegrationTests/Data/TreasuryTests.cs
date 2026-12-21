@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.OrderAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
@@ -81,9 +82,9 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
         public PostSalesHandler PostInvoice => new(new EfRepository<SalesDocument>(context), new EfRepository<JournalEntry>(context), SalesBooking, Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
         public CreatePurchaseHandler CreateBill => new(new EfRepository<PurchaseDocument>(context), Companies,
-            new PurchaseInputs(new Masters(), new Masters(), new Masters(), new EfRepository<Account>(context)), PurchaseBooking, Access);
-        public ApprovePurchaseHandler ApproveBill => new(new EfRepository<PurchaseDocument>(context), PurchaseBooking, Access, TimeProvider.System);
-        public PostPurchaseHandler PostBill => new(new EfRepository<PurchaseDocument>(context), new EfRepository<JournalEntry>(context), PurchaseBooking, Poster,
+            new PurchaseInputs(new Masters(), new Masters(), new Masters(), new EfRepository<Account>(context)), PurchaseBooking, new BillMatching(new EfRepository<OrderCopy>(context)), Access);
+        public ApprovePurchaseHandler ApproveBill => new(new EfRepository<PurchaseDocument>(context), PurchaseBooking, new BillMatching(new EfRepository<OrderCopy>(context)), Access, TimeProvider.System);
+        public PostPurchaseHandler PostBill => new(new EfRepository<PurchaseDocument>(context), new EfRepository<JournalEntry>(context), PurchaseBooking, new BillMatching(new EfRepository<OrderCopy>(context)), Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
 
         public StatementViews Views => new(new BookLines(context), new EfRepository<BankAccount>(context), new EfRepository<BankStatement>(context), TimeProvider.System);

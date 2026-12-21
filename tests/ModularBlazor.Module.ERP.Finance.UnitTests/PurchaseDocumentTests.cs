@@ -49,4 +49,42 @@ public sealed class PurchaseDocumentTests
         document.Approve("sara", DateTimeOffset.UtcNow);
         document.Status.ShouldBe(PurchaseStatus.Approved);
     }
+
+    private static PurchaseDocument Matched(PurchaseLineInput line, PurchaseKind kind = PurchaseKind.Bill) =>
+        PurchaseDocument.Create(kind, "HQ", "EGP", Supplier, "SUP-1", Day, Day, null, null, null, kind == PurchaseKind.DebitNote ? 5 : null,
+            kind == PurchaseKind.DebitNote ? "BILL-1" : null, [line], Rates, "mona");
+
+    [Fact]
+    public void AMatchedLineTakesNoExpenseAccountAndKnowsWhatItClearsAndTheVariance()
+    {
+        var line = Matched(new PurchaseLineInput("Pen", 4, 5.5m, null, null, null, "po-1", 2, OrderPrice: 5m)).Lines[0];
+
+        (line.OrderNumber, line.OrderLine, line.ExpenseAccount, line.IsMatched).ShouldBe(("PO-1", 2, "", true));
+        (line.Net, line.MatchedValue, line.PriceVariance).ShouldBe((22m, 20m, 2m));
+    }
+
+    [Fact]
+    public void ADiscountShowsUpInTheVarianceBecauseGoodsAreClearedAtTheOrdersPrice()
+    {
+        var line = Matched(new PurchaseLineInput("Pen", 10, 5m, 10m, null, null, "PO-1", 1, OrderPrice: 5m)).Lines[0];
+
+        (line.Net, line.MatchedValue, line.PriceVariance).ShouldBe((45m, 50m, -5m));
+    }
+
+    [Fact]
+    public void AnOrdinaryLineIsNotMatched()
+    {
+        var line = Bill().Lines[0];
+
+        (line.IsMatched, line.MatchedValue, line.PriceVariance).ShouldBe((false, 0m, 0m));
+    }
+
+    [Fact]
+    public void AMatchedLineNeedsItsOrderLineAndPriceAndOnlyABillIsMatched()
+    {
+        Should.Throw<DomainException>(() => Matched(new PurchaseLineInput("Pen", 1, 5m, null, null, null, "PO-1", null, OrderPrice: 5m))).Message.ShouldContain("order line");
+        Should.Throw<DomainException>(() => Matched(new PurchaseLineInput("Pen", 1, 5m, null, null, null, "PO-1", 1))).Message.ShouldContain("order's price");
+        Should.Throw<DomainException>(() => Matched(new PurchaseLineInput("Pen", 1, 5m, null, null, null, "PO-1", 1, 5m), PurchaseKind.DebitNote)).Message.ShouldContain("only a bill");
+        Should.Throw<DomainException>(() => Matched(new PurchaseLineInput("Pen", 1, 5m, null, null, "5101", null, 1))).Message.ShouldContain("goes with an order");
+    }
 }

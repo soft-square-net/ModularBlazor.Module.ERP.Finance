@@ -6,6 +6,7 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.OrderAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
@@ -37,6 +38,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<PostingRecord> PostingRecords => Set<PostingRecord>();
     public DbSet<SalesDocument> SalesDocuments => Set<SalesDocument>();
     public DbSet<PurchaseDocument> PurchaseDocuments => Set<PurchaseDocument>();
+    public DbSet<OrderCopy> PurchaseOrders => Set<OrderCopy>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<TreasuryDocument> TreasuryDocuments => Set<TreasuryDocument>();
     public DbSet<BankStatement> BankStatements => Set<BankStatement>();

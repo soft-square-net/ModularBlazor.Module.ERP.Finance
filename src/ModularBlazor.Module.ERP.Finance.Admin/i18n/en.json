@@ -300,5 +300,10 @@
   "Print": "Print",
   "Language of the sheet": "Language of the sheet",
   "Arabic": "Arabic",
-  "English": "English"
+  "English": "English",
+  "Bill goods of purchase order": "Bill goods of purchase order",
+  "Choose an order": "Choose an order",
+  "Order": "Order",
+  "Order line": "Order line",
+  "An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance.": "An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance."
 }

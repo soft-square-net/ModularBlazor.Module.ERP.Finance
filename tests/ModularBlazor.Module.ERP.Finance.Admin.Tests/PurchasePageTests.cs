@@ -1,3 +1,4 @@
+using soft.square.net.ModularBlazor.Abstractions.MudTail;
 using ModularBlazor.Module.ERP.Finance.Admin.Pages;
 
 namespace ModularBlazor.Module.ERP.Finance.Admin.Tests;
@@ -11,6 +12,11 @@ public sealed class PurchasePageTests : FinanceTestContext
         Api.Answers["/api/erp-masterdata/currencies"] = """[ { "code": "EGP", "decimals": 2 } ]""";
         Api.Answers["/api/erp-finance/purchases/lookups/tax-codes"] = """[ { "code": "VAT14", "nameEn": "VAT 14%", "nameAr": "ضريبة 14%", "kind": "Vat", "rate": 14 } ]""";
         Api.Answers[Purchases] = items;
+        Api.Answers["/api/erp-finance/orders/HQ"] = """[ { "number": "PO-2027-000001", "status": "PartlyReceived", "supplierCode": "S001", "currency": "EGP", "hasBillable": true } ]""";
+        Api.Answers["/api/erp-finance/orders/HQ/PO-2027-000001"] = """
+            { "number": "PO-2027-000001", "status": "PartlyReceived", "supplierCode": "S001", "currency": "EGP",
+              "lines": [ { "lineNumber": 1, "itemCode": "PEN", "quantity": 10, "unitPrice": 5, "receivedQuantity": 6, "billedQuantity": 2, "billable": 4 } ] }
+            """;
         if (document is not null) Api.Answers[$"{Purchases}/7"] = document;
     }
 
@@ -59,6 +65,37 @@ public sealed class PurchasePageTests : FinanceTestContext
         page.FindAll("#fn-approve").ShouldBeEmpty();
         page.FindAll("#fn-post").ShouldBeEmpty();
         page.FindAll("#fn-original").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ABillCanBillGoodsOfAnOrderAndTheDebitNoteCannot()
+    {
+        Answer("""{ "total": 0, "items": [] }""");
+        var page = Render<Purchases>();
+        page.WaitForAssertion(() => page.Find("#fn-new-bill"));
+        page.Find("#fn-new-bill").Click();
+        page.WaitForAssertion(() => page.Find("#fn-order"));
+        page.Find("#fn-order").InnerHtml.ShouldContain("PO-2027-000001");
+
+        page.Find("#fn-order").Change("PO-2027-000001");
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("GET", "/api/erp-finance/orders/HQ/PO-2027-000001")));
+        page.Find("#fn-party").GetAttribute("value").ShouldBe("S001");
+        page.FindComponent<MudTailLinesGrid>().Instance.Columns.Select(c => c.Key).ShouldContain("orderLine");
+        page.Find("#fn-order-note");
+    }
+
+    [Fact]
+    public void ADebitNoteHasNoOrderPicker()
+    {
+        Answer(Two);
+        var page = Render<Purchases>();
+        page.WaitForAssertion(() => page.Find("#fn-new-debit"));
+
+        page.Find("#fn-new-debit").Click();
+
+        page.Find("#fn-original");
+        page.FindAll("#fn-order").ShouldBeEmpty();
     }
 
     [Fact]

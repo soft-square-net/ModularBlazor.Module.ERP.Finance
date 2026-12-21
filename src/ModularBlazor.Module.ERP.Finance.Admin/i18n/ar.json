@@ -300,5 +300,10 @@
   "Print": "طباعة",
   "Language of the sheet": "لغة المستند",
   "Arabic": "العربية",
-  "English": "English"
+  "English": "English",
+  "Bill goods of purchase order": "فوتر بضاعة أمر شراء",
+  "Choose an order": "اختر أمراً",
+  "Order": "الأمر",
+  "Order line": "سطر الأمر",
+  "An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance.": "يُفوتر سطر الأمر ما استُلم ولم يُفوتر بعد فقط، ويُحمَّل على بضاعة مستلمة غير مفوترة بسعر الأمر، وأي فرق يذهب إلى فروق الأسعار. يحتاج قاعدتي الترحيل goods-received وprice-variance."
 }
