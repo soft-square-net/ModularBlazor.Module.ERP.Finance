@@ -13,6 +13,19 @@ public interface ICompanyLookup
 
 public sealed class MasterDataUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>What Inventory holds at the end of a day: the stock's value, and the value of the receipts against orders (goods received, not invoiced).</summary>
+public sealed record StockTotals(decimal StockValue, decimal ReceivedValue);
+
+/// <summary>Inventory's stock value, asked through its API as the caller, when a period is checked for closing.</summary>
+public interface IStockValueSource
+{
+    /// <summary>Null: Inventory has no such company, or the caller may not see it.</summary>
+    /// <exception cref="InventoryUnavailableException">Inventory could not be asked.</exception>
+    Task<StockTotals?> TotalsAsync(string company, DateOnly asOf, CancellationToken ct);
+}
+
+public sealed class InventoryUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
 internal static class Stale
 {
     public static string Message(string what) => $"{what} was changed by someone else; reload it and try again.";

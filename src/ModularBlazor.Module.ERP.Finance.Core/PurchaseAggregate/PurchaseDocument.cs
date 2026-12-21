@@ -278,6 +278,14 @@ public sealed class PurchaseDocument : AggregateRoot<int>, ITenantOwned
 }
 
 /// <summary>One document of a company, tracked, with its lines.</summary>
+/// <summary>The posted bills dated up to a day that clear goods received (some line is matched to an order).</summary>
+public sealed class PostedMatchedBillsSpec : Specification<PurchaseDocument>
+{
+    public PostedMatchedBillsSpec(string companyCode, DateOnly upTo) =>
+        Query.Where(d => d.CompanyCode == companyCode && d.Kind == PurchaseKind.Bill && d.Status == PurchaseStatus.Posted && d.Date <= upTo
+                         && d.Lines.Any(l => l.OrderNumber != null));
+}
+
 public sealed class PurchaseDocumentSpec : SingleResultSpecification<PurchaseDocument>
 {
     public PurchaseDocumentSpec(string companyCode, int id) => Query.Where(d => d.CompanyCode == companyCode && d.Id == id);

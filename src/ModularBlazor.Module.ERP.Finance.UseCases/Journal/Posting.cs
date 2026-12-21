@@ -40,7 +40,7 @@ public sealed class Poster(
                 return Refusal.Invalid("invalid-account", $"Line {line.LineNumber}: {wrong} {line.AccountCode}.");
 
             // A control account is the total of what customers owe: only documents post to it, and each line says whose.
-            if (account!.Control != AccountControl.None)
+            if (account!.Control is AccountControl.Receivables or AccountControl.Payables)
             {
                 if (!entry.IsDocumentEntry)
                     return Refusal.Invalid("control-account",
@@ -48,6 +48,10 @@ public sealed class Poster(
                 if (string.IsNullOrEmpty(line.PartyCode))
                     return Refusal.Invalid("party-missing", $"Line {line.LineNumber}: a line on {line.AccountCode} needs a customer.");
             }
+            // The stock and goods received accounts hold what other modules know (Inventory's moves, the bills that match them): no party, but nothing typed by hand.
+            else if (account.Control is AccountControl.Inventory or AccountControl.GoodsReceived && !entry.IsDocumentEntry && by is null)
+                return Refusal.Invalid("control-account",
+                    $"Line {line.LineNumber}: {line.AccountCode} is a control account; only Inventory's postings and the bills that match its receipts post to it.");
         }
 
         // The year stays locked until the transaction ends, so the period cannot be closed under this entry.

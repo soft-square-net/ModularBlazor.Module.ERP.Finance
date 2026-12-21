@@ -305,5 +305,7 @@
   "Choose an order": "اختر أمراً",
   "Order": "الأمر",
   "Order line": "سطر الأمر",
-  "An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance.": "يُفوتر سطر الأمر ما استُلم ولم يُفوتر بعد فقط، ويُحمَّل على بضاعة مستلمة غير مفوترة بسعر الأمر، وأي فرق يذهب إلى فروق الأسعار. يحتاج قاعدتي الترحيل goods-received وprice-variance."
+  "An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance.": "يُفوتر سطر الأمر ما استُلم ولم يُفوتر بعد فقط، ويُحمَّل على بضاعة مستلمة غير مفوترة بسعر الأمر، وأي فرق يذهب إلى فروق الأسعار. يحتاج قاعدتي الترحيل goods-received وprice-variance.",
+  "Inventory control account (the stock value: only Inventory's postings reach it; the period close compares it with Inventory)": "حساب رقابة المخزون (قيمة المخزون: لا يصل إليه إلا ترحيل المخزون، ويقارنه إقفال الفترة بالمخزون)",
+  "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)": "حساب رقابة البضاعة المستلمة غير المفوترة (تُدائنه الاستلامات على الأوامر وتُقفله الفواتير المطابقة)"
 }

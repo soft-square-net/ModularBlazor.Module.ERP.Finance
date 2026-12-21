@@ -17,7 +17,13 @@ public enum AccountControl
     /// <summary>An ordinary account.</summary>
     None = 0,
     Receivables = 1,
-    Payables = 2
+    Payables = 2,
+
+    /// <summary>The stock Inventory holds: only Inventory's postings reach it, and the period close compares it with Inventory's stock value.</summary>
+    Inventory = 3,
+
+    /// <summary>Goods received, not invoiced: credited by Inventory's receipts against an order, debited by the bills that match them.</summary>
+    GoodsReceived = 4
 }
 
 /// <summary>
@@ -63,6 +69,10 @@ public sealed class Account : AggregateRoot<int>, ITenantOwned
             throw new DomainException("Receivables are an asset, so only an asset account is their control account.");
         if (control == AccountControl.Payables && Type != AccountType.Liability)
             throw new DomainException("Payables are a liability, so only a liability account is their control account.");
+        if (control == AccountControl.Inventory && Type != AccountType.Asset)
+            throw new DomainException("Stock is an asset, so only an asset account is an inventory control account.");
+        if (control == AccountControl.GoodsReceived && Type != AccountType.Liability)
+            throw new DomainException("Goods received, not invoiced, is owed to suppliers, so only a liability account is its control account.");
         if (control != AccountControl.None && isGroup) throw new DomainException("A group takes no entries, so it cannot be a control account.");
         Control = control;
         (NameEn, NameAr) = Rules.Names(nameEn, nameAr);

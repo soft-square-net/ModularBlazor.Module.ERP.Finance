@@ -77,10 +77,12 @@
         @if (_form.Version is not null && _form.Type == AccountType.Asset && !_form.IsGroup)
         {
           <label class="fn-field fn-check"><input id="fn-control" type="checkbox" @bind="_form.Receivables" /> @L["Receivables control account (customers' balances: only invoices and credit notes post to it)"]</label>
+          <label class="fn-field fn-check"><input id="fn-control-inventory" type="checkbox" @bind="_form.Inventory" /> @L["Inventory control account (the stock value: only Inventory's postings reach it; the period close compares it with Inventory)"]</label>
         }
         @if (_form.Version is not null && _form.Type == AccountType.Liability && !_form.IsGroup)
         {
           <label class="fn-field fn-check"><input id="fn-control-payables" type="checkbox" @bind="_form.Payables" /> @L["Payables control account (suppliers' balances: only bills and debit notes post to it)"]</label>
+          <label class="fn-field fn-check"><input id="fn-control-grni" type="checkbox" @bind="_form.GoodsReceived" /> @L["Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)"]</label>
         }
         @if (_form.Version is not null)
         {
@@ -162,6 +164,8 @@
     public bool IsActive { get; set; } = true;
     public bool Receivables { get; set; }
     public bool Payables { get; set; }
+    public bool Inventory { get; set; }
+    public bool GoodsReceived { get; set; }
   }
 
   private sealed class ImportForm
@@ -275,7 +279,8 @@
     _form = new AccountForm
     {
       Version = a.Version, Code = a.Code, NameEn = a.NameEn, NameAr = a.NameAr, Parent = a.ParentCode ?? "",
-      Type = a.Type, IsGroup = a.IsGroup, IsActive = a.IsActive, Receivables = a.Control == AccountControl.Receivables, Payables = a.Control == AccountControl.Payables
+      Type = a.Type, IsGroup = a.IsGroup, IsActive = a.IsActive, Receivables = a.Control == AccountControl.Receivables, Payables = a.Control == AccountControl.Payables,
+      Inventory = a.Control == AccountControl.Inventory, GoodsReceived = a.Control == AccountControl.GoodsReceived
     };
   }
 
@@ -292,7 +297,9 @@
         {
           Version = version, NameEn = f.NameEn, NameAr = f.NameAr, ParentCode = parent, IsGroup = f.IsGroup, IsActive = f.IsActive,
           Control = f.Receivables && f.Type == AccountType.Asset && !f.IsGroup ? AccountControl.Receivables
-            : f.Payables && f.Type == AccountType.Liability && !f.IsGroup ? AccountControl.Payables : AccountControl.None
+            : f.Payables && f.Type == AccountType.Liability && !f.IsGroup ? AccountControl.Payables
+            : f.Inventory && f.Type == AccountType.Asset && !f.IsGroup ? AccountControl.Inventory
+            : f.GoodsReceived && f.Type == AccountType.Liability && !f.IsGroup ? AccountControl.GoodsReceived : AccountControl.None
         });
       else
         await Api.CreateAccountAsync(_company, new NewAccount

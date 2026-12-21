@@ -35,6 +35,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IBookLines, BookLines>();
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
+        services.AddHttpClient<IStockValueSource, InventoryStockValue>();
         services.AddHttpClient<MasterDataLookups>();
         services.AddScoped<IPartyLookup>(p => p.GetRequiredService<MasterDataLookups>());
         services.AddScoped<ITaxCodeLookup>(p => p.GetRequiredService<MasterDataLookups>());

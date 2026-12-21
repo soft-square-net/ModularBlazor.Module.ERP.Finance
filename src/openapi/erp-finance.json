@@ -3988,7 +3988,9 @@
         "enum": [
           "None",
           "Receivables",
-          "Payables"
+          "Payables",
+          "Inventory",
+          "GoodsReceived"
         ],
         "type": "string",
         "default": "None"

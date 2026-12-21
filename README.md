@@ -273,6 +273,16 @@ with what was received) and counts what posted bills claimed.
 - **Period close**: a period cannot close while the control accounts differ from the customer or supplier balances at its end
   (`receivables-differ`, `payables-differ`). Entries cannot reach a control account except through documents, so a difference
   points to a posting made around them.
+- **Stock and goods received (G9)**: when the chart marks accounts as an **inventory control account** (an asset) or a
+  **goods received, not invoiced control account** (a liability), the close also asks Inventory (`GET
+  /api/erp-inventory/reports/stock-value/{company}/totals?asOf=`, as the caller) and compares:
+  `stock-differ` (the inventory accounts' balance against the stock value) and `grni-differ` (the goods received accounts'
+  credit balance against the value of receipts against orders **less** the matched value of the posted bills up to the
+  period's end). `inventory-unreachable` and `inventory-unknown` block the close too, never a silent pass. A company with no
+  such accounts is not checked and Inventory is not asked. Only Inventory's postings (and matching bills) reach these
+  accounts, no party needed; hand-typed entries are refused. **Map only receipts against orders (type `goods-received`) to
+  the goods received account**; plain stock receipts have rules of their own. A posting from Inventory still waiting for
+  Finance (or rejected) shows up as a difference until it is booked.
 - Limits: the screens are plain tables (MudTail has no ageing component); the ageing reads every posted document up to the
   date, so very large histories are slower; amounts are in the company's currency.
 

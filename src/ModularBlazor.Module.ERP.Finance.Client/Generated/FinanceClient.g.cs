@@ -7937,6 +7937,12 @@ namespace ModularBlazor.Module.ERP.Finance.Client
         [System.Runtime.Serialization.EnumMember(Value = @"Payables")]
         Payables = 2,
 
+        [System.Runtime.Serialization.EnumMember(Value = @"Inventory")]
+        Inventory = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"GoodsReceived")]
+        GoodsReceived = 4,
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]

@@ -4,6 +4,7 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
 using ModularBlazor.Module.ERP.Finance.UseCases.Periods;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
@@ -39,7 +40,7 @@ public sealed class CloseTests(PostgreSqlDatabase database) : IClassFixture<Post
         var year = await context.FiscalYears.SingleAsync(Ct);
         var checks = new CloseChecks(new EfRepository<FiscalYear>(context), new EfRepository<JournalEntry>(context),
             new EfRepository<PostingRecord>(context), new EfRepository<Account>(context), new LedgerData(context),
-            new Subledgers(new SubledgerData(context)));
+            new Subledgers(new SubledgerData(context)), new EfRepository<PurchaseDocument>(context), new NoStock());
         return await checks.RunAsync("HQ", year.Periods.Single(p => p.Number == period), Ct);
     }
 
