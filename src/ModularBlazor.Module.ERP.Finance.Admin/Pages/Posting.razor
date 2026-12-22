@@ -34,6 +34,7 @@
     <section class="mud-paper mud-elevation-1 fn-card">
       <h2 class="mud-typography mud-typography-h6">@L["Posting rules"]</h2>
       <p class="mud-typography mud-typography-body2 fn-muted">@L["A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side."]</p>
+      <p class="mud-typography mud-typography-body2 fn-muted">@L["Stock documents from Inventory (stock-receipt, goods-received, stock-issue, goods-delivered, goods-returned, stock-adjustment) carry the stock role as a signed amount and the other role as the opposite sign, so enter every role of them as Debit; a rule entered as Credit makes the entry unbalanced and Finance refuses it."]</p>
 
       <form class="fn-numbering" @onsubmit="SaveRuleAsync" @onsubmit:preventDefault>
         <label class="fn-field">@L["Document type"]<input id="fn-type" class="mud-input-slot" dir="ltr" required maxlength="50" placeholder="goods-received" @bind="_type" /></label>

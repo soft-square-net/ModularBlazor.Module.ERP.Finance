@@ -95,6 +95,7 @@
   "Older": "Older",
   "Posted as {0}.": "Posted as {0}.",
   "Posting from other modules": "Posting from other modules",
+  "Stock documents from Inventory (stock-receipt, goods-received, stock-issue, goods-delivered, goods-returned, stock-adjustment) carry the stock role as a signed amount and the other role as the opposite sign, so enter every role of them as Debit; a rule entered as Credit makes the entry unbalanced and Finance refuses it.": "Stock documents from Inventory (stock-receipt, goods-received, stock-issue, goods-delivered, goods-returned, stock-adjustment) carry the stock role as a signed amount and the other role as the opposite sign, so enter every role of them as Debit; a rule entered as Credit makes the entry unbalanced and Finance refuses it.",
   "Posting rules": "Posting rules",
   "A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side.": "A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side.",
   "Document type": "Document type",

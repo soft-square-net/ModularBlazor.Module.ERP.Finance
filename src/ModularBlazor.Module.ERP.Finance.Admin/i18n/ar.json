@@ -95,6 +95,7 @@
   "Older": "الأقدم",
   "Posted as {0}.": "تم الترحيل برقم {0}.",
   "Posting from other modules": "الترحيل من الوحدات الأخرى",
+  "Stock documents from Inventory (stock-receipt, goods-received, stock-issue, goods-delivered, goods-returned, stock-adjustment) carry the stock role as a signed amount and the other role as the opposite sign, so enter every role of them as Debit; a rule entered as Credit makes the entry unbalanced and Finance refuses it.": "مستندات المخزون من وحدة المخزون (stock-receipt وgoods-received وstock-issue وgoods-delivered وgoods-returned وstock-adjustment) ترسل دور المخزون بمبلغ له إشارة والدور المقابل بالإشارة المعاكسة، لذا أدخل كل أدوارها كمدين؛ القاعدة المقيدة كدائن تجعل القيد غير متوازن وترفضه المالية.",
   "Posting rules": "قواعد الترحيل",
   "A module sends amounts by role. A rule says which account a role of a document type is booked to, and on which side; a negative amount takes the other side.": "ترسل الوحدة المبالغ حسب دورها. تحدد القاعدة الحساب الذي يُقيَّد فيه دور نوع المستند وجانبه، والمبلغ السالب يأخذ الجانب الآخر.",
   "Document type": "نوع المستند",
