@@ -2215,6 +2215,130 @@
         }
       }
     },
+    "/api/erp-finance/sales-orders/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListSalesOrders",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceableOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesOrderSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/sales-orders/{company}/{number}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetSalesOrder",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/sales-orders/{company}/customers/{customer}/balance": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetCustomerBalance",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerBalance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/orders/{company}": {
       "get": {
         "tags": [
@@ -4443,6 +4567,22 @@
           }
         }
       },
+      "CustomerBalance": {
+        "required": [
+          "customer",
+          "open"
+        ],
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string"
+          },
+          "open": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "CustomerDto": {
         "required": [
           "code",
@@ -6520,7 +6660,10 @@
           "revenueAccount",
           "net",
           "tax",
-          "total"
+          "total",
+          "orderNumber",
+          "orderLine",
+          "orderUnitPrice"
         ],
         "type": "object",
         "properties": {
@@ -6566,6 +6709,26 @@
           },
           "total": {
             "type": "number",
+            "format": "double"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderLine": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "orderUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           }
         }
@@ -6619,6 +6782,124 @@
               "null",
               "string"
             ]
+          },
+          "order": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderLine": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "orderPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SalesOrderLineView": {
+        "required": [
+          "lineNumber",
+          "itemCode",
+          "quantity",
+          "unitPrice",
+          "deliveredQuantity",
+          "invoicedQuantity",
+          "invoiceable"
+        ],
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "deliveredQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoicedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "invoiceable": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SalesOrderSummary": {
+        "required": [
+          "number",
+          "status",
+          "customerCode",
+          "currency",
+          "hasInvoiceable"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "customerCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "hasInvoiceable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SalesOrderView": {
+        "required": [
+          "number",
+          "status",
+          "customerCode",
+          "currency",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "customerCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesOrderLineView"
+            }
           }
         }
       },

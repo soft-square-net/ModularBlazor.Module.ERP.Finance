@@ -10,7 +10,7 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 
 public sealed record SalesLineDto(
     int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, string? TaxCode, decimal TaxRate,
-    string RevenueAccount, decimal Net, decimal Tax, decimal Total);
+    string RevenueAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice);
 
 public sealed record SalesSummaryDto(
     int Id, SalesKind Kind, string? Number, SalesStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
@@ -27,7 +27,7 @@ public sealed record SalesDto(
         d.PaymentTermCode, d.Reference, d.Notes, d.OriginalId, d.OriginalNumber, d.NetTotal, d.TaxTotal, d.GrossTotal, d.EntryNumber,
         d.CreatedBy, d.ApprovedBy, d.PostedBy, d.PostedAt, d.Version,
         [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice,
-            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total))]);
+            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice))]);
 
     public static SalesSummaryDto Summary(SalesDocument d) => new(d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode,
         d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber);
@@ -69,7 +69,7 @@ public sealed record CreateSalesCommand(
     string? Notes, int? OriginalId, IReadOnlyList<SalesLineInput> Lines) : ICommand<Result<SalesDto>>;
 
 public sealed class CreateSalesHandler(
-    IRepository<SalesDocument> documents, CompanyDirectory companies, SalesInputs inputs, IAccessScopes access)
+    IRepository<SalesDocument> documents, CompanyDirectory companies, SalesInputs inputs, InvoiceMatching matching, IAccessScopes access)
     : ICommandHandler<CreateSalesCommand, Result<SalesDto>>
 {
     public async ValueTask<Result<SalesDto>> Handle(CreateSalesCommand command, CancellationToken ct)
@@ -92,9 +92,12 @@ public sealed class CreateSalesHandler(
         var prepared = await inputs.PrepareAsync(company.Code, partyCode ?? "", command.Date, command.DueDate, command.PaymentTermCode, command.Lines, ct);
         if (!prepared.IsSuccess) return prepared.As<PreparedSales, SalesDto>();
 
+        var matched = await matching.PrepareAsync(company.Code, prepared.Value.Party.Code, command.Kind, command.Lines, ct);
+        if (!matched.IsSuccess) return matched.As<IReadOnlyList<SalesLineInput>, SalesDto>();
+
         var document = SalesDocument.Create(command.Kind, company.Code, company.BaseCurrency, prepared.Value.Party, command.Date,
             prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference, command.Notes, command.OriginalId, originalNumber,
-            command.Lines, prepared.Value.Rates, access.UserId);
+            matched.Value, prepared.Value.Rates, access.UserId);
         await documents.AddAsync(document, ct);
         return SalesDto.From(document);
     }
@@ -104,7 +107,7 @@ public sealed record UpdateSalesCommand(
     string Company, int Id, int Version, string? PartyCode, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference,
     string? Notes, IReadOnlyList<SalesLineInput> Lines) : ICommand<Result<SalesDto>>;
 
-public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, SalesInputs inputs) : ICommandHandler<UpdateSalesCommand, Result<SalesDto>>
+public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, SalesInputs inputs, InvoiceMatching matching) : ICommandHandler<UpdateSalesCommand, Result<SalesDto>>
 {
     public async ValueTask<Result<SalesDto>> Handle(UpdateSalesCommand command, CancellationToken ct)
     {
@@ -119,8 +122,11 @@ public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, Sal
         var prepared = await inputs.PrepareAsync(company, partyCode ?? "", command.Date, command.DueDate, command.PaymentTermCode, command.Lines, ct);
         if (!prepared.IsSuccess) return prepared.As<PreparedSales, SalesDto>();
 
+        var matched = await matching.PrepareAsync(company, prepared.Value.Party.Code, document.Kind, command.Lines, ct);
+        if (!matched.IsSuccess) return matched.As<IReadOnlyList<SalesLineInput>, SalesDto>();
+
         document.Update(prepared.Value.Party, command.Date, prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference,
-            command.Notes, command.Lines, prepared.Value.Rates);
+            command.Notes, matched.Value, prepared.Value.Rates);
         await documents.UpdateAsync(document, ct);
         return SalesDto.From(document);
     }
@@ -146,7 +152,7 @@ public sealed class DeleteSalesHandler(IRepository<SalesDocument> documents) : I
 public sealed record ApproveSalesCommand(string Company, int Id, int Version) : ICommand<Result<SalesDto>>;
 
 public sealed class ApproveSalesHandler(
-    IRepository<SalesDocument> documents, SalesBooking booking, IAccessScopes access, TimeProvider clock)
+    IRepository<SalesDocument> documents, SalesBooking booking, InvoiceMatching matching, IAccessScopes access, TimeProvider clock)
     : ICommandHandler<ApproveSalesCommand, Result<SalesDto>>
 {
     public async ValueTask<Result<SalesDto>> Handle(ApproveSalesCommand command, CancellationToken ct)
@@ -155,6 +161,8 @@ public sealed class ApproveSalesHandler(
             return Result<SalesDto>.NotFound("There is no such document.");
         if (document.Version != command.Version) return Result<SalesDto>.Conflict(Stale.Message("The document"));
         if (document.Status != SalesStatus.Draft) return Result<SalesDto>.Conflict($"The document is already {document.Status.ToString().ToLowerInvariant()}.");
+
+        if (await matching.CheckAsync(document, ct) is { } unmatched) return Result<SalesDto>.Conflict(unmatched);
 
         var (_, refusal) = await booking.BuildAsync(document, null, access.UserId, ct);
         refusal ??= await booking.CheckCreditAsync(document, ct);
@@ -190,7 +198,7 @@ public sealed class ReturnSalesToDraftHandler(IRepository<SalesDocument> documen
 public sealed record PostSalesCommand(string Company, int Id, int Version) : ICommand<Result<SalesDto>>;
 
 public sealed class PostSalesHandler(
-    IRepository<SalesDocument> documents, IRepository<JournalEntry> entries, SalesBooking booking, Poster poster, IDocumentNumbers numbers,
+    IRepository<SalesDocument> documents, IRepository<JournalEntry> entries, SalesBooking booking, InvoiceMatching matching, Poster poster, IDocumentNumbers numbers,
     ITransactions transactions, IIntegrationEvents events, IAccessScopes access, TimeProvider clock)
     : ICommandHandler<PostSalesCommand, Result<SalesDto>>
 {
@@ -205,6 +213,10 @@ public sealed class PostSalesHandler(
 
             if (await booking.CheckCreditAsync(document, token) is { } credit) return credit.ToResult<SalesDto>();
 
+            // Another invoice may have claimed the goods since this one was approved: look again, inside the transaction.
+            var (unmatched, orders) = await matching.CheckLoadedAsync(document, token);
+            if (unmatched is not null) return Result<SalesDto>.Conflict(unmatched);
+
             var type = document.Kind == SalesKind.Invoice ? DocumentTypes.SalesInvoice : DocumentTypes.CreditNote;
             var number = await numbers.NextAsync(document.CompanyCode, type, document.Date, token);
 
@@ -213,6 +225,7 @@ public sealed class PostSalesHandler(
             if (refusal is not null) return refusal.ToResult<SalesDto>();
 
             document.Post(number, entry!.Number!, access.UserId, clock.GetUtcNow());
+            InvoiceMatching.Invoice(events, document, number, orders);
             events.Publish(FinanceEvents.SalesPosted,
                 new SalesPosted(document.CompanyCode, document.Kind == SalesKind.Invoice ? "invoice" : "credit-note", number, document.Date,
                     document.DueDate, document.PartyCode, document.Currency, document.NetTotal, document.TaxTotal, document.GrossTotal,

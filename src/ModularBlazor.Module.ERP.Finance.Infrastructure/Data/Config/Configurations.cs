@@ -190,6 +190,8 @@ public sealed class SalesDocumentConfiguration : IEntityTypeConfiguration<SalesD
             line.Property(l => l.Net).HasPrecision(19, 4);
             line.Property(l => l.Tax).HasPrecision(19, 4);
             line.Property(l => l.Total).HasPrecision(19, 4);
+            line.Property(l => l.OrderNumber).HasMaxLength(SalesOrderCopy.NumberMaxLength);
+            line.Property(l => l.OrderUnitPrice).HasPrecision(19, 6);
         });
     }
 }
@@ -268,6 +270,32 @@ public sealed class OrderCopyConfiguration : IEntityTypeConfiguration<OrderCopy>
             line.Property(l => l.UnitPrice).HasPrecision(19, 6);
             line.Property(l => l.ReceivedQuantity).HasPrecision(19, 4);
             line.Property(l => l.BilledQuantity).HasPrecision(19, 4);
+        });
+        order.Navigation(o => o.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class SalesOrderCopyConfiguration : IEntityTypeConfiguration<SalesOrderCopy>
+{
+    public void Configure(EntityTypeBuilder<SalesOrderCopy> order)
+    {
+        order.ToTable("sales_orders");
+        order.Property(o => o.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        order.Property(o => o.Number).HasMaxLength(SalesOrderCopy.NumberMaxLength);
+        order.Property(o => o.Status).HasMaxLength(20);
+        order.Property(o => o.CustomerCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        order.Property(o => o.Currency).HasMaxLength(3);
+        order.HasIndex(o => new { o.TenantId, o.CompanyCode, o.Number }).IsUnique();
+        order.OwnsMany(o => o.Lines, line =>
+        {
+            line.ToTable("sales_order_lines");
+            line.WithOwner().HasForeignKey("SalesOrderCopyId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.ItemCode).HasMaxLength(30);
+            line.Property(l => l.Quantity).HasPrecision(19, 4);
+            line.Property(l => l.UnitPrice).HasPrecision(19, 6);
+            line.Property(l => l.DeliveredQuantity).HasPrecision(19, 4);
+            line.Property(l => l.InvoicedQuantity).HasPrecision(19, 4);
         });
         order.Navigation(o => o.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
     }

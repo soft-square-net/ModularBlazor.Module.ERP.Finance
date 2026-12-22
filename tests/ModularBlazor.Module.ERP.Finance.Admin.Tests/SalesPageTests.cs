@@ -1,3 +1,4 @@
+using soft.square.net.ModularBlazor.Abstractions.MudTail;
 using ModularBlazor.Module.ERP.Finance.Admin.Pages;
 
 namespace ModularBlazor.Module.ERP.Finance.Admin.Tests;
@@ -11,6 +12,11 @@ public sealed class SalesPageTests : FinanceTestContext
         Api.Answers["/api/erp-masterdata/currencies"] = """[ { "code": "EGP", "decimals": 2 } ]""";
         Api.Answers["/api/erp-finance/sales/lookups/tax-codes"] = """[ { "code": "VAT14", "nameEn": "VAT 14%", "nameAr": "ضريبة 14%", "kind": "Vat", "rate": 14 } ]""";
         Api.Answers[Sales] = items;
+        Api.Answers["/api/erp-finance/sales-orders/HQ"] = """[ { "number": "SO-2027-000001", "status": "Approved", "customerCode": "C001", "currency": "EGP", "hasInvoiceable": true } ]""";
+        Api.Answers["/api/erp-finance/sales-orders/HQ/SO-2027-000001"] = """
+            { "number": "SO-2027-000001", "status": "Approved", "customerCode": "C001", "currency": "EGP",
+              "lines": [ { "lineNumber": 1, "itemCode": "PEN", "quantity": 10, "unitPrice": 5, "deliveredQuantity": 6, "invoicedQuantity": 2, "invoiceable": 4 } ] }
+            """;
         if (document is not null) Api.Answers[$"{Sales}/7"] = document;
     }
 
@@ -29,6 +35,37 @@ public sealed class SalesPageTests : FinanceTestContext
           "lines": [ { "lineNumber": 1, "description": "Consulting", "quantity": 10, "unitPrice": 100, "discountPercent": 0, "taxCode": "VAT14",
                        "taxRate": 14, "revenueAccount": "4101", "net": 1000, "tax": 140, "total": 1140 } ] }
         """;
+
+    [Fact]
+    public void AnInvoiceCanInvoiceDeliveredGoodsOfAnOrderAndACreditNoteCannot()
+    {
+        Answer("""{ "total": 0, "items": [] }""");
+        var page = Render<Sales>();
+        page.WaitForAssertion(() => page.Find("#fn-new-invoice"));
+        page.Find("#fn-new-invoice").Click();
+        page.WaitForAssertion(() => page.Find("#fn-order"));
+        page.Find("#fn-order").InnerHtml.ShouldContain("SO-2027-000001");
+
+        page.Find("#fn-order").Change("SO-2027-000001");
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("GET", "/api/erp-finance/sales-orders/HQ/SO-2027-000001")));
+        page.Find("#fn-party").GetAttribute("value").ShouldBe("C001");
+        page.FindComponent<MudTailLinesGrid>().Instance.Columns.Select(c => c.Key).ShouldContain("orderLine");
+        page.Find("#fn-order-note");
+    }
+
+    [Fact]
+    public void ACreditNoteHasNoOrderPicker()
+    {
+        Answer(Two);
+        var page = Render<Sales>();
+        page.WaitForAssertion(() => page.Find("#fn-new-credit"));
+
+        page.Find("#fn-new-credit").Click();
+
+        page.Find("#fn-original");
+        page.FindAll("#fn-order").ShouldBeEmpty();
+    }
 
     [Fact]
     public void ListsTheDocumentsAndShowsACreditNoteAsANegativeAmount()

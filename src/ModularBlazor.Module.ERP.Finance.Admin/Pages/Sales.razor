@@ -103,6 +103,21 @@
         <label class="fn-field">@L["Reference"]<input id="fn-reference" class="mud-input-slot" dir="auto" maxlength="100" @bind="_reference" disabled="@(!Editable)" /></label>
         <label class="fn-field fn-grow">@L["Notes"]<input id="fn-notes" class="mud-input-slot" dir="auto" maxlength="500" @bind="_notes" disabled="@(!Editable)" /></label>
       </div>
+      @if (_kind == SalesKind.Invoice && Editable)
+      {
+        <div class="fn-entry-head">
+          <label class="fn-field">@L["Invoice goods of sales order"]
+            <select id="fn-order" class="mud-input-slot" value="" @onchange="ChooseOrderAsync" disabled="@Busy">
+              <option value="">@L["Choose an order"]</option>
+              @foreach (var o in _orders.Where(o => _party.Trim().Length == 0 || o.CustomerCode == _party.Trim().ToUpperInvariant()))
+              {
+                <option value="@o.Number">@($"{o.Number} - {o.CustomerCode}")</option>
+              }
+            </select>
+          </label>
+        </div>
+        <p id="fn-order-note" class="mud-typography mud-typography-caption fn-muted">@L["An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold."]</p>
+      }
       <p class="mud-typography mud-typography-caption fn-muted">@L["Leave the due date empty to work it out from the payment term (the customer's, unless one is typed)."]</p>
 
       <MudTailLinesGrid @key="_key" @ref="_grid" Columns="Columns" Lists="_lists" Rows="_rows" Decimals="_decimals"
@@ -231,6 +246,7 @@
   private List<TaxChoiceDto> _taxes = [];
   private List<CustomerDto> _customers = [];
   private List<SalesSummaryDto> _invoices = [];
+  private List<SalesOrderSummary> _orders = [];
   private IReadOnlyDictionary<string, IReadOnlyList<DocumentListItem>> _lists = new Dictionary<string, IReadOnlyList<DocumentListItem>>();
 
   private bool _open;
@@ -260,6 +276,8 @@
     new() { Key = "discount", Title = L["Discount %"], Role = DocumentColumnRole.Discount },
     new() { Key = "tax", Title = L["Tax"], Role = DocumentColumnRole.Tax, List = "tax" },
     new() { Key = "account", Title = L["Revenue account"], Type = DocumentColumnType.Code, List = "revenue", ShowName = true, Required = true },
+    new() { Key = "order", Title = L["Order"], Type = DocumentColumnType.Text },
+    new() { Key = "orderLine", Title = L["Order line"], Type = DocumentColumnType.Number, Decimals = 0 },
     new() { Key = "net", Title = L["Net"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Net },
     new() { Key = "taxAmount", Title = L["Tax amount"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Tax },
     new() { Key = "total", Title = L["Total"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Gross },
@@ -350,8 +368,34 @@
       await RunAsync(async () => _invoices = [.. (await Api.ListSalesAsync(_company, SalesKind.Invoice, SalesStatus.Posted, null, 0, 100)).Items]);
       if (Error is not null) return;
     }
+    if (kind == SalesKind.Invoice)
+      await RunAsync(async () => _orders = [.. await Api.ListSalesOrdersAsync(_company, null, true)], toast: false);
     Show(null, kind);
   }
+
+  /// <summary>Adds the lines of an order that were delivered and not yet invoiced, at the order's price. The revenue account is the last one typed.</summary>
+  private Task ChooseOrderAsync(ChangeEventArgs e) => RunAsync(async () =>
+  {
+    var number = e.Value?.ToString() ?? "";
+    if (number.Length == 0 || _grid is null) return;
+    var order = await Api.GetSalesOrderAsync(_company, number);
+    if (_party.Trim().Length == 0) _party = order.CustomerCode;
+    var rows = (await _grid.GetRowsAsync()).Where(r => r.Text("description").Length + r.Text("order").Length + r.Text("account").Length > 0).ToList();
+    var account = rows.Select(r => r.Text("account")).LastOrDefault(a => a.Length > 0) ?? "";
+    foreach (var l in order.Lines.Where(l => l.Invoiceable > 0))
+    {
+      if (rows.Any(r => r.Text("order") == order.Number && r.Text("orderLine") == l.LineNumber.ToString(CultureInfo.InvariantCulture))) continue;
+      rows.Add(new DocumentLine { Id = Guid.NewGuid().ToString("N") }
+        .With("description", l.ItemCode)
+        .With("quantity", l.Invoiceable.ToString("0.####", CultureInfo.InvariantCulture))
+        .With("price", l.UnitPrice.ToString("0.######", CultureInfo.InvariantCulture))
+        .With("account", account)
+        .With("order", order.Number)
+        .With("orderLine", l.LineNumber.ToString(CultureInfo.InvariantCulture)));
+    }
+    _rows = rows;
+    _key++;
+  }, toast: false);
 
   private Task OpenAsync(int id) => RunAsync(async () => Show(await Api.GetSalesAsync(_company, id), null));
 
@@ -378,7 +422,9 @@
       .With("price", l.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture))
       .With("discount", l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture))
       .With("tax", l.TaxCode)
-      .With("account", l.RevenueAccount);
+      .With("account", l.RevenueAccount)
+      .With("order", l.OrderNumber)
+      .With("orderLine", l.OrderLine?.ToString(CultureInfo.InvariantCulture));
 
   private static List<SalesLineInput> ToInput(IEnumerable<DocumentLine> rows) =>
   [
@@ -389,7 +435,9 @@
       UnitPrice = r.Decimal("price"),
       DiscountPercent = r.Decimal("discount"),
       TaxCode = r.Text("tax").Length == 0 ? null : r.Text("tax"),
-      RevenueAccount = r.Text("account")
+      RevenueAccount = r.Text("account"),
+      Order = r.Text("order").Length == 0 ? null : r.Text("order"),
+      OrderLine = int.TryParse(r.Text("orderLine"), NumberStyles.None, CultureInfo.InvariantCulture, out var orderLine) ? orderLine : null
     })
   ];
 

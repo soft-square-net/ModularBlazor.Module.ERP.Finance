@@ -16,8 +16,11 @@ public enum SalesStatus
 }
 
 /// <summary>A line as it is typed. The tax code gives the rate; the revenue account is where the net amount is booked.</summary>
+/// <param name="Order">An invoice line can bill delivered goods of a Sales order line (<paramref name="OrderLine"/>), at the order's price.</param>
+/// <param name="OrderPrice">The order's price, set by the server from its copy of the order; whatever is sent is replaced, and the line's price is this one.</param>
 public sealed record SalesLineInput(
-    string? Description, decimal? Quantity, decimal? UnitPrice, decimal? DiscountPercent, string? TaxCode, string? RevenueAccount);
+    string? Description, decimal? Quantity, decimal? UnitPrice, decimal? DiscountPercent, string? TaxCode, string? RevenueAccount,
+    string? Order = null, int? OrderLine = null, decimal? OrderPrice = null);
 
 /// <summary>The customer as MasterData described them when the document was written, kept on the document for good.</summary>
 public sealed record PartySnapshot(string Code, string NameEn, string NameAr, string? TaxNumber);
@@ -27,10 +30,11 @@ public sealed class SalesLine
     private SalesLine() { } // EF Core
 
     internal SalesLine(int number, string description, decimal quantity, decimal unitPrice, decimal discount, string? taxCode,
-        decimal taxRate, string revenueAccount)
+        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null)
     {
         (LineNumber, Description, Quantity, UnitPrice, DiscountPercent, TaxCode, TaxRate, RevenueAccount) =
             (number, description, quantity, unitPrice, discount, taxCode, taxRate, revenueAccount);
+        (OrderNumber, OrderLine, OrderUnitPrice) = (order, orderLine, orderPrice);
         Net = Rules.Money(quantity * unitPrice * (1 - discount / 100m));
         Tax = Rules.Money(Net * taxRate / 100m);
         Total = Net + Tax;
@@ -51,6 +55,16 @@ public sealed class SalesLine
     public decimal Net { get; private set; }
     public decimal Tax { get; private set; }
     public decimal Total { get; private set; }
+
+    /// <summary>The Sales order and line this line invoices delivered goods of (null: an ordinary line).</summary>
+    public string? OrderNumber { get; private set; }
+
+    public int? OrderLine { get; private set; }
+
+    /// <summary>The order's price when the line was written; it is also the line's price.</summary>
+    public decimal? OrderUnitPrice { get; private set; }
+
+    public bool IsMatched => OrderNumber is not null;
 }
 
 /// <summary>
@@ -186,7 +200,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
         if (text.Length > ReferenceMaxLength) throw new DomainException($"A reference is at most {ReferenceMaxLength} characters.");
         if (note.Length > TextMaxLength) throw new DomainException($"Notes are at most {TextMaxLength} characters.");
 
-        var checkedLines = lines.Select((line, i) => Check(i + 1, line, rates)).ToList();
+        var checkedLines = lines.Select((line, i) => Check(i + 1, line, rates, Kind)).ToList();
         var term = string.IsNullOrWhiteSpace(paymentTermCode) ? null : paymentTermCode.Trim().ToUpperInvariant();
 
         (PartyCode, PartyNameEn, PartyNameAr, PartyTaxNumber) = (party.Code, party.NameEn, party.NameAr, party.TaxNumber);
@@ -199,7 +213,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
         if (GrossTotal > MaxAmount) throw new DomainException("The document's total is too large.");
     }
 
-    private static SalesLine Check(int number, SalesLineInput line, IReadOnlyDictionary<string, decimal> rates)
+    private static SalesLine Check(int number, SalesLineInput line, IReadOnlyDictionary<string, decimal> rates, SalesKind kind)
     {
         DomainException Wrong(string what) => new($"Line {number}: {what}");
 
@@ -218,6 +232,19 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
 
         var account = Rules.AccountCode(line.RevenueAccount);
 
+        string? order = null;
+        int? orderLine = null;
+        decimal? orderPrice = null;
+        if (!string.IsNullOrWhiteSpace(line.Order))
+        {
+            if (kind != SalesKind.Invoice) throw Wrong("only an invoice is matched to an order.");
+            if (line.OrderLine is null or <= 0) throw Wrong("choose the order line this invoices.");
+            if (line.OrderPrice is not { } given || given < 0 || given > MaxAmount || decimal.Round(given, 6) != given) throw Wrong("the order's price is missing.");
+            if (price != given) throw Wrong("an order's goods are invoiced at the order's price.");
+            (order, orderLine, orderPrice) = (line.Order.Trim().ToUpperInvariant(), line.OrderLine, given);
+        }
+        else if (line.OrderLine is not null) throw Wrong("an order line goes with an order.");
+
         string? taxCode = null;
         var rate = 0m;
         if (!string.IsNullOrWhiteSpace(line.TaxCode))
@@ -226,7 +253,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
             if (!rates.TryGetValue(taxCode, out rate)) throw Wrong($"there is no tax code {taxCode}.");
         }
 
-        return new SalesLine(number, description, quantity, price, discount, taxCode, rate, account);
+        return new SalesLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice);
     }
 }
 

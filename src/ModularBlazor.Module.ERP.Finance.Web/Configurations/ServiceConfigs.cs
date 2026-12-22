@@ -35,6 +35,7 @@ public static class ServiceConfigs
         services.AddScoped<PurchaseInputs>();
         services.AddScoped<PurchaseBooking>();
         services.AddScoped<BillMatching>();
+        services.AddScoped<InvoiceMatching>();
         services.AddScoped<TreasuryInputs>();
         services.AddScoped<TreasuryBooking>();
         services.TryAddSingleton(TimeProvider.System);
@@ -42,6 +43,7 @@ public static class ServiceConfigs
         // Integration event handlers, by pattern; the same patterns are the manifest's Subscriptions.
         services.AddIntegrationHandler<CompanyChangedHandler>(FinanceEvents.CompanyChanged);
         services.AddIntegrationHandler<OrderChangedHandler>(FinanceEvents.PurchasingOrderChanged);
+        services.AddIntegrationHandler<SalesOrderChangedHandler>(FinanceEvents.SalesOrderChanged);
         services.AddIntegrationHandler<PostingRequestedHandler>(FinanceEvents.PostingRequested);
 
         services.AddMediatorSourceGen();

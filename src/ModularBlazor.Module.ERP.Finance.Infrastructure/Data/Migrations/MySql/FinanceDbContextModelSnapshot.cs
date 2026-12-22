@@ -335,6 +335,55 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.MySql
                     b.ToTable("erp_finance_purchase_orders", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.OrderAggregate.SalesOrderCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("CustomerCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("SourceVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Number")
+                        .IsUnique();
+
+                    b.ToTable("erp_finance_sales_orders", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.PostingAggregate.PostingRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -1175,6 +1224,54 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.MySql
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.OrderAggregate.SalesOrderCopy", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.OrderAggregate.SalesOrderLineCopy", "Lines", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            b1.Property<decimal>("DeliveredQuantity")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("decimal(19,4)");
+
+                            b1.Property<decimal>("InvoicedQuantity")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("decimal(19,4)");
+
+                            b1.Property<string>("ItemCode")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("varchar(30)");
+
+                            b1.Property<int>("LineNumber")
+                                .HasColumnType("int");
+
+                            b1.Property<decimal>("Quantity")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("decimal(19,4)");
+
+                            b1.Property<int>("SalesOrderCopyId")
+                                .HasColumnType("int");
+
+                            b1.Property<decimal>("UnitPrice")
+                                .HasPrecision(19, 6)
+                                .HasColumnType("decimal(19,6)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("SalesOrderCopyId");
+
+                            b1.ToTable("sales_order_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("SalesOrderCopyId");
+                        });
+
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate.PurchaseDocument", b =>
                 {
                     b.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate.PurchaseLine", "Lines", b1 =>
@@ -1336,6 +1433,17 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.MySql
                             b1.Property<decimal>("Net")
                                 .HasPrecision(19, 4)
                                 .HasColumnType("decimal(19,4)");
+
+                            b1.Property<int?>("OrderLine")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("OrderNumber")
+                                .HasMaxLength(40)
+                                .HasColumnType("varchar(40)");
+
+                            b1.Property<decimal?>("OrderUnitPrice")
+                                .HasPrecision(19, 6)
+                                .HasColumnType("decimal(19,6)");
 
                             b1.Property<decimal>("Quantity")
                                 .HasPrecision(19, 4)

@@ -149,6 +149,34 @@ public sealed class SalesDocumentTests
              (DocumentTypes.Receipt, "RCT"), (DocumentTypes.Payment, "PAY")], ignoreOrder: true);
     }
 
+    private static SalesLineInput Matched(decimal quantity, decimal price, decimal? orderPrice = 5m, int? orderLine = 1) =>
+        new("Pen", quantity, price, null, "VAT14", "4101", "so-1", orderLine, orderPrice);
+
+    [Fact]
+    public void AMatchedLineKeepsItsOrderAndInvoicesAtTheOrdersPrice()
+    {
+        var line = Invoice(Matched(4, 5m)).Lines[0];
+
+        (line.IsMatched, line.OrderNumber, line.OrderLine, line.OrderUnitPrice, line.Net).ShouldBe((true, "SO-1", 1, 5m, 20m));
+    }
+
+    [Fact]
+    public void AMatchedLineIsAtTheOrdersPriceNotAnother() =>
+        Should.Throw<DomainException>(() => Invoice(Matched(4, 6m))).Message.ShouldContain("order's price");
+
+    [Fact]
+    public void AMatchedLineNeedsItsOrderLineAndPrice()
+    {
+        Should.Throw<DomainException>(() => Invoice(Matched(1, 5m, orderLine: null))).Message.ShouldContain("choose the order line");
+        Should.Throw<DomainException>(() => Invoice(Matched(1, 5m, orderPrice: null))).Message.ShouldContain("price is missing");
+        Should.Throw<DomainException>(() => Invoice(Line(1, 5m) with { OrderLine = 2 })).Message.ShouldContain("goes with an order");
+    }
+
+    [Fact]
+    public void OnlyAnInvoiceIsMatchedToAnOrder() =>
+        Should.Throw<DomainException>(() => SalesDocument.Create(SalesKind.CreditNote, "HQ", "EGP", Customer, Day, Day, null, null, null, 1, "INV-1",
+            [Matched(1, 5m)], Rates, "mona")).Message.ShouldContain("only an invoice");
+
     [Fact]
     public void ANewYearNeedsNoCountersAdded()
     {

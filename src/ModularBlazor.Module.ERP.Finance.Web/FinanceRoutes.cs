@@ -14,6 +14,7 @@ public sealed class FinanceRoutes : ICarterModule
         JournalEndpoints.Map(app.MapGroup("/journal").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
         ReportEndpoints.Map(app.MapGroup("/reports").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
         SalesEndpoints.Map(app.MapGroup("/sales").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
+        SalesOrderEndpoints.Map(app.MapGroup("/sales-orders").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
         OrderEndpoints.Map(app.MapGroup("/orders").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
         PurchaseEndpoints.Map(app.MapGroup("/purchases").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());
         TreasuryEndpoints.Map(app.MapGroup("/treasury").WithTags("Accounts").AddEndpointFilter<FinanceProblemsFilter>());

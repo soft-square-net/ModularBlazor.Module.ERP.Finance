@@ -307,5 +307,7 @@
   "Order line": "Order line",
   "An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance.": "An order line bills at most what was received and not yet billed. It clears goods received not invoiced at the order's price; any difference goes to the price variance. Needs the posting rules goods-received and price-variance.",
   "Inventory control account (the stock value: only Inventory's postings reach it; the period close compares it with Inventory)": "Inventory control account (the stock value: only Inventory's postings reach it; the period close compares it with Inventory)",
-  "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)": "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)"
+  "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)": "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)",
+  "Invoice goods of sales order": "Invoice goods of sales order",
+  "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.": "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold."
 }

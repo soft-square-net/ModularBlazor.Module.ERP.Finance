@@ -25,6 +25,12 @@ public static class FinanceEvents
     /// <summary>A posted bill billed received goods of Purchasing orders.</summary>
     public const string OrderBilled = "erp-finance.order-billed.v1";
 
+    /// <summary>A posted invoice billed delivered goods of Sales orders.</summary>
+    public const string OrderInvoiced = "erp-finance.order-invoiced.v1";
+
+    /// <summary>Sales' orders, to match invoices to them.</summary>
+    public const string SalesOrderChanged = "erp-sales.order-changed.v1";
+
     /// <summary>Purchasing's orders, to match bills to them.</summary>
     public const string PurchasingOrderChanged = "erp-purchasing.order-changed.v1";
 
@@ -39,7 +45,7 @@ public static class FinanceEvents
     public const string CompanyChanged = "erp-masterdata.company-changed.v1";
 
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PurchasingOrderChanged, PostingRequested];
+    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PurchasingOrderChanged, SalesOrderChanged, PostingRequested];
 }
 
 /// <summary><see cref="Removed"/>: the company's chart no longer has the account.</summary>
@@ -85,3 +91,16 @@ public sealed record OrderBilledLine(string OrderNumber, int OrderLine, decimal 
 
 /// <summary><c>erp-finance.order-billed.v1</c>: the posted bill, and for each matched line the order line, the quantity and the amounts.</summary>
 public sealed record OrderBilled(string CompanyCode, string BillNumber, string SupplierNumber, string PartyCode, IReadOnlyList<OrderBilledLine> Lines);
+
+/// <summary>This module's copy of <c>erp-sales.order-changed.v1</c> (lines with what was delivered).</summary>
+public sealed record SalesOrderLineChanged(int LineNumber, string ItemCode, string? Description, decimal Quantity, decimal UnitPrice, decimal DeliveredQuantity = 0m);
+
+public sealed record SalesOrderChanged(
+    string CompanyCode, string Number, int Revision, string Status, string CustomerCode, string Currency, DateOnly OrderDate, DateOnly? PromisedDate,
+    decimal Total, IReadOnlyList<SalesOrderLineChanged> Lines, int Version);
+
+/// <param name="Net">What the invoice line charged (after discount, before tax).</param>
+public sealed record OrderInvoicedLine(string OrderNumber, int OrderLine, decimal Quantity, decimal Net);
+
+/// <summary><c>erp-finance.order-invoiced.v1</c>: the posted invoice, and for each matched line the order line, the quantity and the amount.</summary>
+public sealed record OrderInvoiced(string CompanyCode, string InvoiceNumber, string PartyCode, IReadOnlyList<OrderInvoicedLine> Lines);

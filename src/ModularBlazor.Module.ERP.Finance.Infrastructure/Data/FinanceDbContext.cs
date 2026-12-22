@@ -39,6 +39,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<SalesDocument> SalesDocuments => Set<SalesDocument>();
     public DbSet<PurchaseDocument> PurchaseDocuments => Set<PurchaseDocument>();
     public DbSet<OrderCopy> PurchaseOrders => Set<OrderCopy>();
+    public DbSet<SalesOrderCopy> SalesOrders => Set<SalesOrderCopy>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<TreasuryDocument> TreasuryDocuments => Set<TreasuryDocument>();
     public DbSet<BankStatement> BankStatements => Set<BankStatement>();

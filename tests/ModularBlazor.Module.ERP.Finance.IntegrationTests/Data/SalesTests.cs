@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.OrderAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
@@ -18,7 +19,7 @@ using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 namespace ModularBlazor.Module.ERP.Finance.IntegrationTests.Data;
 
 /// <summary>Customer invoices and credit notes as the handlers run them, on PostgreSQL. Each test uses a tenant of its own.</summary>
-public sealed class SalesTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
+public sealed partial class SalesTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateOnly Day = new(2027, 3, 15);
@@ -43,6 +44,7 @@ public sealed class SalesTests(PostgreSqlDatabase database) : IClassFixture<Post
     {
         public readonly Caller Access = new();
         private readonly NoEvents _events = new();
+        public List<(string Type, object Data)> Published => _events.Published;
 
         public Poster Poster => new(new EfRepository<Account>(context), new PostingPeriods(context), new DocumentNumbers(context), Access,
             _events, TimeProvider.System);
@@ -51,12 +53,14 @@ public sealed class SalesTests(PostgreSqlDatabase database) : IClassFixture<Post
 
         public SalesInputs Inputs => new(new Masters(), new Masters(), new Masters(), new EfRepository<Account>(context));
 
+        public InvoiceMatching Matching => new(new EfRepository<SalesOrderCopy>(context));
+
         public CreateSalesHandler Create => new(new EfRepository<SalesDocument>(context),
-            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Access);
+            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Matching, Access);
 
-        public ApproveSalesHandler Approve => new(new EfRepository<SalesDocument>(context), Booking, Access, TimeProvider.System);
+        public ApproveSalesHandler Approve => new(new EfRepository<SalesDocument>(context), Booking, Matching, Access, TimeProvider.System);
 
-        public PostSalesHandler Post => new(new EfRepository<SalesDocument>(context), new EfRepository<JournalEntry>(context), Booking, Poster,
+        public PostSalesHandler Post => new(new EfRepository<SalesDocument>(context), new EfRepository<JournalEntry>(context), Booking, Matching, Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
 
         public PostEntryHandler PostEntry => new(new EfRepository<JournalEntry>(context), Poster, new Transactions(context), new EfRepository<FiscalYear>(context));
@@ -276,6 +280,12 @@ public sealed class SalesTests(PostgreSqlDatabase database) : IClassFixture<Post
 
     private sealed class NoEvents : IIntegrationEvents
     {
-        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null) => null!;
+        public List<(string Type, object Data)> Published { get; } = [];
+
+        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null)
+        {
+            Published.Add((type, data));
+            return null!;
+        }
     }
 }

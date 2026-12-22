@@ -77,9 +77,10 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
         private SalesBooking SalesBooking => new(new EfRepository<PostingRule>(context), new EfRepository<Account>(context), new EfRepository<SalesDocument>(context));
         private PurchaseBooking PurchaseBooking => new(new EfRepository<PostingRule>(context), new EfRepository<Account>(context), new EfRepository<PurchaseDocument>(context));
         public CreateSalesHandler CreateInvoice => new(new EfRepository<SalesDocument>(context), Companies,
-            new SalesInputs(new Masters(), new Masters(), new Masters(), new EfRepository<Account>(context)), Access);
-        public ApproveSalesHandler ApproveInvoice => new(new EfRepository<SalesDocument>(context), SalesBooking, Access, TimeProvider.System);
-        public PostSalesHandler PostInvoice => new(new EfRepository<SalesDocument>(context), new EfRepository<JournalEntry>(context), SalesBooking, Poster,
+            new SalesInputs(new Masters(), new Masters(), new Masters(), new EfRepository<Account>(context)), InvoiceMatching, Access);
+        private InvoiceMatching InvoiceMatching => new(new EfRepository<SalesOrderCopy>(context));
+        public ApproveSalesHandler ApproveInvoice => new(new EfRepository<SalesDocument>(context), SalesBooking, InvoiceMatching, Access, TimeProvider.System);
+        public PostSalesHandler PostInvoice => new(new EfRepository<SalesDocument>(context), new EfRepository<JournalEntry>(context), SalesBooking, InvoiceMatching, Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
         public CreatePurchaseHandler CreateBill => new(new EfRepository<PurchaseDocument>(context), Companies,
             new PurchaseInputs(new Masters(), new Masters(), new Masters(), new EfRepository<Account>(context)), PurchaseBooking, new BillMatching(new EfRepository<OrderCopy>(context)), Access);

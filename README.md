@@ -185,6 +185,20 @@ is corrected by a **credit note**.
   post there, and every such line has its customer. A document's entry is not reversed by hand either: use a credit note.
 - Approving needs `erp-finance.sales.approve`, posting `erp-finance.sales.post`; the writer may approve their own document
   when they hold both.
+- **Invoicing delivered goods of a Sales order** (G12): an invoice line can name a **Sales order line** (pick the order on
+  the invoice screen; it adds the lines with what was delivered and not yet invoiced). Finance keeps a copy of Sales' orders
+  (`erp-sales.order-changed.v1`: the lines, their price, what was delivered) and counts what posted invoices claimed.
+  A matched line invoices at most what was **delivered and not yet invoiced**, of an order of the **same customer**, at the
+  **order's price** (read from the copy; what is sent is replaced). The check runs when the draft is saved, when it is
+  approved and again inside the posting transaction, so two invoices cannot claim the same goods. Only invoices are matched,
+  not credit notes. The line still names its revenue account and tax code; **delivery already booked the cost of goods sold**
+  (see Inventory), so posting books only the revenue side. Posting publishes `erp-finance.order-invoiced.v1` (invoice, order,
+  order line, quantity, net) and moves the invoiced quantity on the copy; **Sales** records it on the order.
+  `GET /sales-orders/{company}?customer=&invoiceableOnly=` and `GET /sales-orders/{company}/{number}` (permission
+  `erp-finance.sales.read`) list the orders and what is left to invoice.
+- **A customer's open balance** (what their posted invoices leave unsettled, after credit notes and approved receipts):
+  `GET /sales-orders/{company}/customers/{customer}/balance` (permission `erp-finance.sales.read`). Sales asks it, as the
+  caller, to check a customer's credit limit when it approves an order.
 
 | Endpoint | Permission |
 | --- | --- |
