@@ -45,6 +45,7 @@ public static class ServiceConfigs
         services.AddIntegrationHandler<OrderChangedHandler>(FinanceEvents.PurchasingOrderChanged);
         services.AddIntegrationHandler<SalesOrderChangedHandler>(FinanceEvents.SalesOrderChanged);
         services.AddIntegrationHandler<PostingRequestedHandler>(FinanceEvents.PostingRequested);
+        services.AddIntegrationHandler<EtaDocumentDecidedHandler>(FinanceEvents.EtaDocumentDecided);
 
         services.AddMediatorSourceGen();
         return services;

@@ -20,14 +20,16 @@ public sealed record SalesDto(
     int Id, SalesKind Kind, string? Number, SalesStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
     string PartyNameAr, string? PartyTaxNumber, string Currency, string? PaymentTermCode, string? Reference, string? Notes,
     int? OriginalId, string? OriginalNumber, decimal Net, decimal Tax, decimal Gross, string? EntryNumber, string? CreatedBy,
-    string? ApprovedBy, string? PostedBy, DateTimeOffset? PostedAt, int Version, IReadOnlyList<SalesLineDto> Lines)
+    string? ApprovedBy, string? PostedBy, DateTimeOffset? PostedAt, int Version, IReadOnlyList<SalesLineDto> Lines, string? EtaStatus = null, string? EtaUuid = null,
+    string? EtaLongId = null, string? EtaShareUrl = null, string? EtaReasons = null)
 {
     public static SalesDto From(SalesDocument d) => new(
         d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode, d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.Currency,
         d.PaymentTermCode, d.Reference, d.Notes, d.OriginalId, d.OriginalNumber, d.NetTotal, d.TaxTotal, d.GrossTotal, d.EntryNumber,
         d.CreatedBy, d.ApprovedBy, d.PostedBy, d.PostedAt, d.Version,
         [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice,
-            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.ItemCode))]);
+            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.ItemCode))],
+        d.EtaStatus, d.EtaUuid, d.EtaLongId, d.EtaShareUrl, d.EtaReasons);
 
     public static SalesSummaryDto Summary(SalesDocument d) => new(d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode,
         d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber);

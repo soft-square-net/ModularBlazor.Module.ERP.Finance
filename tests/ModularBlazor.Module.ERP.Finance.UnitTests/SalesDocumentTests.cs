@@ -74,6 +74,24 @@ public sealed class SalesDocumentTests
     }
 
     [Fact]
+    public void WhatETADecidedIsKeptOnAPostedDocumentOnlyAndAnOlderAnswerIsIgnored()
+    {
+        var document = Invoice(Line(1, 100m));
+        Should.Throw<DomainException>(() => document.RecordEta("valid", "u", "l", "https://x", null, DateTimeOffset.UnixEpoch)).Message.ShouldContain("posted");
+        document.Approve("sara", DateTimeOffset.UnixEpoch);
+        document.Post("INV-2027-000001", "JV-2027-000001", "mona", DateTimeOffset.UnixEpoch);
+        var version = document.Version;
+
+        document.RecordEta("rejected", null, null, null, "Bad total", DateTimeOffset.UnixEpoch.AddHours(2)).ShouldBeTrue();
+        document.RecordEta("valid", "uuid", "long", "https://eta/x", null, DateTimeOffset.UnixEpoch.AddHours(1)).ShouldBeFalse(); // older: ignored
+        (document.EtaStatus, document.EtaReasons, document.EtaShareUrl).ShouldBe(("rejected", "Bad total", null));
+
+        document.RecordEta("cancelled", "uuid", "long", null, "Wrong customer", DateTimeOffset.UnixEpoch.AddHours(3)).ShouldBeTrue();
+        (document.EtaStatus, document.EtaUuid, document.Version).ShouldBe(("cancelled", "uuid", version)); // an annotation: the document itself is unchanged
+        Should.Throw<DomainException>(() => document.RecordEta("maybe", null, null, null, null, DateTimeOffset.UnixEpoch.AddDays(1))).Message.ShouldContain("not an ETA status");
+    }
+
+    [Fact]
     public void ADraftIsApprovedThenPostedAndThenItNeverChanges()
     {
         var document = Invoice(Line(1, 100m));
@@ -199,5 +217,19 @@ public sealed class SalesDocumentTests
 
         year.EnsureNumbering().ShouldBeFalse();
         year.Numbering.Count.ShouldBe(7);
+    }
+}
+
+public sealed class EtaQrTests
+{
+    [Fact]
+    public void TheQrCodeIsPlainSvgForTheDocumentAddress()
+    {
+        var svg = ModularBlazor.Module.ERP.Finance.UseCases.Sales.EtaQr.Svg("https://preprod.invoicing.eta.gov.eg/documents/uuid-1/share/long-1");
+
+        svg.ShouldStartWith("<svg");
+        svg.ShouldContain("<rect");
+        svg.ShouldNotContain("<script");
+        svg.ShouldNotContain("<image");
     }
 }

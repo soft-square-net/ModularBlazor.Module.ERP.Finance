@@ -312,5 +312,9 @@
   "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.": "يُفوتر سطر الأمر ما سُلِّم ولم يُفوتر بعد فقط، بسعر الأمر. وقد سجّل التسليم تكلفة البضاعة المباعة.",
   "Credit goods of sales order": "إشعار دائن لبضاعة أمر بيع",
   "An order line credits at most what was invoiced, at the order's price. Returned goods come back into stock with a receipt against the order in Inventory.": "يخصم بند الأمر ما فُوتر كحد أقصى، بسعر الأمر. تعود البضاعة المرتجعة إلى المخزون بإيصال على الأمر في المخزون.",
-  "Item code": "كود الصنف"
+  "Item code": "كود الصنف",
+  "ETA: {0}": "مصلحة الضرائب: {0}",
+  "ETA valid": "صالحة",
+  "ETA rejected": "مرفوضة",
+  "ETA cancelled": "ملغاة"
 }

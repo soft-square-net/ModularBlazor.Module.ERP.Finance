@@ -214,6 +214,11 @@ is corrected by a **credit note**.
 Posting publishes `erp-finance.sales-posted.v1` (company, kind, number, dates, customer with names and tax number, net, tax, gross, entry number, and the lines with
 item code, quantity, price, discount and tax). A line may name a MasterData item (`ItemCode`); a line matched to an order line takes the order line's item. EInvoicing reads this event.
 
+**ETA result on the document.** Finance subscribes to `erp-einvoicing.document-decided.v1` and keeps on the posted invoice or credit note where the tax authority left it:
+`etaStatus` (valid, rejected, cancelled), ETA's id and long id, the address on ETA's portal, and the reasons. It is an annotation: the document, its number and its
+version never change, and an older answer than the one kept is ignored. `GET /api/erp-finance/sales/{company}/{id}/eta-qr` returns the QR code (SVG, made here) for
+a valid document, and 404 for any other. The print page shows the QR code and ETA's id on a valid document, and marks a rejected or cancelled one "not a valid tax document".
+
 ## Supplier bills and debit notes
 
 The mirror of customer invoices, for what the company buys: draft, **approved**, then **posted** (`BILL-2027-000001`,

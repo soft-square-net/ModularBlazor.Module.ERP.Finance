@@ -161,6 +161,11 @@ public sealed class SalesDocumentConfiguration : IEntityTypeConfiguration<SalesD
         document.Property(d => d.Reference).HasMaxLength(SalesDocument.ReferenceMaxLength);
         document.Property(d => d.Notes).HasMaxLength(SalesDocument.TextMaxLength);
         document.Property(d => d.OriginalNumber).HasMaxLength(SalesDocument.NumberMaxLength);
+        document.Property(d => d.EtaStatus).HasMaxLength(12);
+        document.Property(d => d.EtaUuid).HasMaxLength(100);
+        document.Property(d => d.EtaLongId).HasMaxLength(100);
+        document.Property(d => d.EtaShareUrl).HasMaxLength(400);
+        document.Property(d => d.EtaReasons).HasMaxLength(SalesDocument.EtaTextMaxLength);
         document.Property(d => d.EntryNumber).HasMaxLength(JournalEntry.NumberMaxLength);
         document.Property(d => d.CreatedBy).HasMaxLength(SalesDocument.UserMaxLength);
         document.Property(d => d.ApprovedBy).HasMaxLength(SalesDocument.UserMaxLength);

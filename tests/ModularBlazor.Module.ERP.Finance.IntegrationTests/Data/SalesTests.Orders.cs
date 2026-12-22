@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Finance.Core.OrderAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
@@ -51,6 +52,58 @@ public sealed partial class SalesTests
         (invoiced.InvoiceNumber, invoiced.PartyCode, invoiced.Lines.Single().OrderNumber, invoiced.Lines.Single().OrderLine, invoiced.Lines.Single().Quantity, invoiced.Lines.Single().Net)
             .ShouldBe((posted.Value.Number!, "C001", "SO-2027-000001", 1, 4m, 20m));
         (await OrderAsync("o1")).Lines.Single(l => l.LineNumber == 1).InvoicedQuantity.ShouldBe(4m);
+    }
+
+    private static soft.square.net.WebApi.Contracts.Messaging.IntegrationEnvelope Decision(string number, string status, DateTimeOffset at, string? reasons = null) =>
+        new(Guid.NewGuid(), FinanceEvents.EtaDocumentDecided, "acme", "doc", at, "test", "erp-einvoicing",
+            System.Text.Json.JsonSerializer.SerializeToElement(new EtaDocumentDecided("hq", number, "invoice", status, "uuid-1", "long-1",
+                status == "valid" ? "https://preprod.invoicing.eta.gov.eg/documents/uuid-1/share/long-1" : null, reasons, at),
+                soft.square.net.WebApi.Contracts.Messaging.IntegrationEnvelope.JsonOptions));
+
+    [Fact]
+    public async Task EInvoicingsAnswerIsKeptOnThePostedDocumentAndShownInTheDto()
+    {
+        await SeedOrderAsync("e1");
+        var approved = await ApproveAsync("e1", (await DraftAsync("e1", lines: [Matched(2)])).Value);
+        var posted = (await PostAsync("e1", approved.Value)).Value;
+
+        var at = DateTimeOffset.UtcNow;
+        await Decide("e1", Decision(posted.Number!, "rejected", at, "Bad total"));
+        (await ReadAsync("e1", posted.Id)).ShouldBe(("rejected", null, "Bad total"));
+
+        await Decide("e1", Decision(posted.Number!, "valid", at.AddMinutes(-5))); // older: ignored
+        (await ReadAsync("e1", posted.Id)).ShouldBe(("rejected", null, "Bad total"));
+
+        await Decide("e1", Decision(posted.Number!, "valid", at.AddMinutes(5)));
+        (await ReadAsync("e1", posted.Id)).ShouldBe(("valid", "https://preprod.invoicing.eta.gov.eg/documents/uuid-1/share/long-1", null));
+        var dto = (await new GetSalesHandler(new EfRepository<SalesDocument>(database.For("e1"))).Handle(new GetSalesQuery("HQ", posted.Id), Ct)).Value;
+        (dto.EtaStatus, dto.EtaUuid, dto.EtaLongId).ShouldBe(("valid", "uuid-1", "long-1"));
+    }
+
+    [Fact]
+    public async Task ADecisionForADraftOrAnUnknownDocumentChangesNothing()
+    {
+        await SeedOrderAsync("e2");
+        var draft = (await DraftAsync("e2", lines: [Matched(1)])).Value;
+
+        await Decide("e2", Decision("INV-NOPE", "valid", DateTimeOffset.UtcNow));
+        await Decide("e2", Decision(draft.Number ?? "x", "valid", DateTimeOffset.UtcNow));
+
+        (await ReadAsync("e2", draft.Id)).Status.ShouldBeNull();
+    }
+
+    private async Task Decide(string tenant, soft.square.net.WebApi.Contracts.Messaging.IntegrationEnvelope envelope)
+    {
+        await using var context = database.For(tenant);
+        await new EtaDocumentDecidedHandler(new EfRepository<SalesDocument>(context)).HandleAsync(envelope, Ct);
+        await context.SaveChangesAsync(Ct);
+    }
+
+    private async Task<(string? Status, string? Url, string? Reasons)> ReadAsync(string tenant, int id)
+    {
+        await using var context = database.For(tenant);
+        var d = await context.Set<SalesDocument>().AsNoTracking().SingleAsync(x => x.Id == id, Ct);
+        return (d.EtaStatus, d.EtaShareUrl, d.EtaReasons);
     }
 
     [Fact]

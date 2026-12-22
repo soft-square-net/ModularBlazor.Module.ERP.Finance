@@ -770,6 +770,29 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                         .HasMaxLength(40)
                         .HasColumnType("NVARCHAR2(40)");
 
+                    b.Property<DateTimeOffset?>("EtaDecidedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("EtaLongId")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("EtaReasons")
+                        .HasMaxLength(4000)
+                        .HasColumnType("NCLOB");
+
+                    b.Property<string>("EtaShareUrl")
+                        .HasMaxLength(400)
+                        .HasColumnType("NVARCHAR2(400)");
+
+                    b.Property<string>("EtaStatus")
+                        .HasMaxLength(12)
+                        .HasColumnType("NVARCHAR2(12)");
+
+                    b.Property<string>("EtaUuid")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
                     b.Property<decimal>("GrossTotal")
                         .HasPrecision(19, 4)
                         .HasColumnType("DECIMAL(19,4)");

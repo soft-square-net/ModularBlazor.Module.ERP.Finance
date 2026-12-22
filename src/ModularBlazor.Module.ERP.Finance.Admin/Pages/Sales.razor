@@ -60,7 +60,15 @@
           {
             @L["Journal entry {0}", entry]
           }
+          @if (_doc.EtaStatus is { Length: > 0 } eta)
+          {
+            <span id="fn-eta-status" class="fn-status fn-eta-@eta">@L["ETA: {0}", L[EtaText(eta)]]</span>
+          }
         </p>
+        @if (_doc.EtaReasons is { Length: > 0 } etaReasons)
+        {
+          <p class="mud-typography mud-typography-body2 fn-error" id="fn-eta-reasons" dir="auto">@etaReasons</p>
+        }
       }
       @if (_kind == SalesKind.CreditNote)
       {
@@ -227,6 +235,8 @@
 </div>
 
 @code {
+  private static string EtaText(string status) => status switch { "valid" => "ETA valid", "rejected" => "ETA rejected", _ => "ETA cancelled" };
+
   private sealed record Company(string Code, string NameEn, string NameAr, string BaseCurrency);
   private sealed record Currency(string Code, int Decimals);
 

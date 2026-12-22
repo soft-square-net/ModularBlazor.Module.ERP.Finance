@@ -312,5 +312,9 @@
   "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.": "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.",
   "Credit goods of sales order": "Credit goods of sales order",
   "An order line credits at most what was invoiced, at the order's price. Returned goods come back into stock with a receipt against the order in Inventory.": "An order line credits at most what was invoiced, at the order's price. Returned goods come back into stock with a receipt against the order in Inventory.",
-  "Item code": "Item code"
+  "Item code": "Item code",
+  "ETA: {0}": "ETA: {0}",
+  "ETA valid": "valid",
+  "ETA rejected": "rejected",
+  "ETA cancelled": "cancelled"
 }

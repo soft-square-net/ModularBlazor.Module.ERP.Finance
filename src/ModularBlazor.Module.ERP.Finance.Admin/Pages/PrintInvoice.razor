@@ -77,6 +77,22 @@
           <dt class="fn-sheet-grand">@Pick(_arabic, "Total", "الإجمالي")</dt><dd class="fn-sheet-grand"><bdi dir="ltr">@Number(d.Gross) @d.Currency</bdi></dd>
         </dl>
 
+        @if (d.EtaStatus == "valid" && _qr is { } qr)
+        {
+          <section class="fn-sheet-eta" id="fn-eta-block">
+            <div class="fn-sheet-qr">@((MarkupString)qr.Svg)</div>
+            <dl class="fn-sheet-facts">
+              <dt>@Pick(_arabic, "Registered with the Egyptian Tax Authority", "مسجَّلة لدى مصلحة الضرائب المصرية")</dt><dd></dd>
+              <dt>@Pick(_arabic, "ETA id", "المعرّف الضريبي")</dt><dd><bdi dir="ltr" class="fn-sheet-uuid">@d.EtaUuid</bdi></dd>
+            </dl>
+          </section>
+        }
+        @if (d.EtaStatus is "rejected" or "cancelled")
+        {
+          <p class="fn-sheet-draft" id="fn-eta-warning">@Pick(_arabic,
+            d.EtaStatus == "rejected" ? "Rejected by the Egyptian Tax Authority: not a valid tax document" : "Cancelled at the Egyptian Tax Authority: not a valid tax document",
+            d.EtaStatus == "rejected" ? "مرفوضة من مصلحة الضرائب: ليست مستنداً ضريبياً صالحاً" : "ملغاة لدى مصلحة الضرائب: ليست مستنداً ضريبياً صالحاً")</p>
+        }
         @if (d.Notes is { Length: > 0 } notes)
         {
           <p class="fn-sheet-notes" dir="auto">@notes</p>
@@ -95,9 +111,14 @@
   [Parameter] public int Id { get; set; }
 
   private SalesDto? _doc;
+  private EtaQrDto? _qr;
   private bool _arabic = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
 
-  protected override Task OnParametersSetAsync() => RunAsync(async () => _doc = await Api.GetSalesAsync(Company, Id));
+  protected override Task OnParametersSetAsync() => RunAsync(async () =>
+  {
+    _doc = await Api.GetSalesAsync(Company, Id);
+    _qr = _doc.EtaStatus == "valid" ? await Api.SalesEtaQrAsync(Company, Id) : null;
+  });
 
   private string TitleOf(SalesDto d) => d.Kind == SalesKind.Invoice
     ? Pick(_arabic, "Tax invoice", "فاتورة ضريبية")

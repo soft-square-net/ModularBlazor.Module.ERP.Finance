@@ -44,8 +44,11 @@ public static class FinanceEvents
     /// <summary>MasterData's companies, to keep this module's copy.</summary>
     public const string CompanyChanged = "erp-masterdata.company-changed.v1";
 
+    /// <summary>Where e-invoicing's submission of a posted sales document ended (valid, rejected, cancelled); kept on the document.</summary>
+    public const string EtaDocumentDecided = "erp-einvoicing.document-decided.v1";
+
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PurchasingOrderChanged, SalesOrderChanged, PostingRequested];
+    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PurchasingOrderChanged, SalesOrderChanged, PostingRequested, EtaDocumentDecided];
 }
 
 /// <summary><see cref="Removed"/>: the company's chart no longer has the account.</summary>
@@ -111,3 +114,8 @@ public sealed record OrderInvoicedLine(string OrderNumber, int OrderLine, decima
 
 /// <summary><c>erp-finance.order-invoiced.v1</c>: the posted invoice, and for each matched line the order line, the quantity and the amount.</summary>
 public sealed record OrderInvoiced(string CompanyCode, string InvoiceNumber, string PartyCode, IReadOnlyList<OrderInvoicedLine> Lines);
+
+/// <summary>This module's copy of <c>erp-einvoicing.document-decided.v1</c>.</summary>
+/// <param name="Status">"valid", "rejected" or "cancelled".</param>
+public sealed record EtaDocumentDecided(
+    string CompanyCode, string DocumentNumber, string Kind, string Status, string? EtaUuid, string? EtaLongId, string? ShareUrl, string? Reasons, DateTimeOffset DecidedAt);

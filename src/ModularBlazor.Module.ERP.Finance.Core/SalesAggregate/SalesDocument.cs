@@ -115,6 +115,20 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
 
     public string? OriginalNumber { get; private set; }
 
+    /// <summary>Where the tax authority (ETA) left the document: "valid", "rejected" or "cancelled"; null while e-invoicing has not decided it (or is off).</summary>
+    public string? EtaStatus { get; private set; }
+
+    public string? EtaUuid { get; private set; }
+    public string? EtaLongId { get; private set; }
+
+    /// <summary>The address on ETA's portal the printed QR code holds (valid documents only).</summary>
+    public string? EtaShareUrl { get; private set; }
+
+    /// <summary>ETA's reasons for a rejection, or the reason a document was cancelled.</summary>
+    public string? EtaReasons { get; private set; }
+
+    public DateTimeOffset? EtaDecidedAt { get; private set; }
+
     public decimal NetTotal { get; private set; }
     public decimal TaxTotal { get; private set; }
     public decimal GrossTotal { get; private set; }
@@ -179,6 +193,22 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
         RequireStatus(SalesStatus.Approved, "posted");
         (Number, EntryNumber, Status, PostedBy, PostedAt) = (number, entryNumber, SalesStatus.Posted, user, at);
         Version++;
+    }
+
+    public const int EtaTextMaxLength = 4000;
+
+    /// <summary>
+    /// What e-invoicing says happened to the document at ETA. An annotation: the posted document itself never changes, so the version stays.
+    /// An older decision than the one kept (events can arrive out of order) is ignored; returns whether this one was kept.
+    /// </summary>
+    public bool RecordEta(string status, string? uuid, string? longId, string? shareUrl, string? reasons, DateTimeOffset decidedAt)
+    {
+        if (Status != SalesStatus.Posted) throw new DomainException("Only a posted document has an ETA status.");
+        if (status is not ("valid" or "rejected" or "cancelled")) throw new DomainException($"{status} is not an ETA status.");
+        if (EtaDecidedAt is { } kept && decidedAt < kept) return false;
+        (EtaStatus, EtaUuid, EtaLongId, EtaShareUrl, EtaDecidedAt) = (status, uuid, longId, shareUrl, decidedAt);
+        EtaReasons = reasons is { Length: > EtaTextMaxLength } ? reasons[..EtaTextMaxLength] : reasons;
+        return true;
     }
 
     public void RequireDraftToDelete()
@@ -272,6 +302,12 @@ public sealed class SalesDocumentSpec : SingleResultSpecification<SalesDocument>
 }
 
 /// <summary>A company's documents, newest first.</summary>
+/// <summary>A posted document by its number.</summary>
+public sealed class SalesDocumentByNumberSpec : SingleResultSpecification<SalesDocument>
+{
+    public SalesDocumentByNumberSpec(string companyCode, string number) => Query.Where(d => d.CompanyCode == companyCode && d.Number == number);
+}
+
 public sealed class SalesPageSpec : Specification<SalesDocument>
 {
     public SalesPageSpec(string companyCode, SalesKind? kind, SalesStatus? status, string? partyCode, int skip, int take) =>

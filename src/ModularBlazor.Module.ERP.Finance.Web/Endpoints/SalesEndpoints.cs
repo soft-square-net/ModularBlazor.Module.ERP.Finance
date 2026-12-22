@@ -19,6 +19,7 @@ public static class SalesEndpoints
     {
         group.MapGet("/{company}", ListAsync).RequirePermission(FinancePermissions.SalesRead).WithName("Finance_ListSales");
         group.MapGet("/{company}/{id:int}", GetAsync).RequirePermission(FinancePermissions.SalesRead).WithName("Finance_GetSales");
+        group.MapGet("/{company}/{id:int}/eta-qr", EtaQrAsync).RequirePermission(FinancePermissions.SalesRead).WithName("Finance_SalesEtaQr");
         group.MapPost("/{company}", CreateAsync).RequirePermission(FinancePermissions.SalesWrite).WithName("Finance_CreateSales");
         group.MapPut("/{company}/{id:int}", UpdateAsync).RequirePermission(FinancePermissions.SalesWrite).WithName("Finance_UpdateSales");
         group.MapDelete("/{company}/{id:int}", DeleteAsync).RequirePermission(FinancePermissions.SalesWrite).WithName("Finance_DeleteSales");
@@ -36,6 +37,20 @@ public static class SalesEndpoints
 
     private static async Task<Results<Ok<SalesDto>, ProblemHttpResult>> GetAsync(string company, int id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetSalesQuery(company, id), ct)).ToOkResult();
+
+    /// <param name="Svg">The QR code as SVG markup, drawn from <paramref name="Url"/>.</param>
+    /// <param name="Url">What the code holds: the document's address on ETA's portal.</param>
+    public sealed record EtaQrDto(string Svg, string Url);
+
+    /// <summary>The QR code ETA wants on a printed valid invoice or credit note: the document's address on ETA's portal. Not found until ETA called it valid.</summary>
+    private static async Task<Results<Ok<EtaQrDto>, ProblemHttpResult>> EtaQrAsync(string company, int id, ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetSalesQuery(company, id), ct);
+        if (!result.IsSuccess) return result.ToProblem();
+        if (result.Value is not { EtaStatus: "valid", EtaShareUrl: { Length: > 0 } url })
+            return TypedResults.Problem(statusCode: 404, title: "The document has no valid ETA registration to print a QR code for.");
+        return TypedResults.Ok(new EtaQrDto(EtaQr.Svg(url), url));
+    }
 
     private static async Task<Results<Created<SalesDto>, ProblemHttpResult>> CreateAsync(string company, SalesInput b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CreateSalesCommand(company, b.Kind, b.PartyCode, b.Date, b.DueDate, b.PaymentTermCode, b.Reference, b.Notes,

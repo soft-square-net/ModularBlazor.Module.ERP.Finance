@@ -2001,6 +2001,46 @@
         }
       }
     },
+    "/api/erp-finance/sales/{company}/{id}/eta-qr": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_SalesEtaQr",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaQrDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/sales/{company}/{id}/approve": {
       "post": {
         "tags": [
@@ -4839,6 +4879,21 @@
           }
         }
       },
+      "EtaQrDto": {
+        "required": [
+          "svg",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "svg": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "ExportDto": {
         "required": [
           "fileName",
@@ -6511,6 +6566,36 @@
             "items": {
               "$ref": "#/components/schemas/SalesLineDto"
             }
+          },
+          "etaStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaUuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaLongId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaShareUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaReasons": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

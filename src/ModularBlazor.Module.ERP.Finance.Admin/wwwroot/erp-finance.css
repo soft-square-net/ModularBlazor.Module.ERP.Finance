@@ -84,3 +84,8 @@
   .fn-sheet { position: absolute; inset-block-start: 0; inset-inline: 0; max-inline-size: none; box-shadow: none; padding: 0; margin: 0; }
   @page { size: A4; margin: 15mm; }
 }
+.fn-sheet-eta { display: flex; gap: 16px; align-items: center; margin-block-start: 12px; }
+.fn-sheet-qr svg { inline-size: 32mm; block-size: 32mm; }
+.fn-sheet-uuid { font-size: 0.8em; word-break: break-all; }
+.fn-eta-valid { color: var(--mud-palette-success); }
+.fn-eta-rejected, .fn-eta-cancelled { color: var(--mud-palette-error); }

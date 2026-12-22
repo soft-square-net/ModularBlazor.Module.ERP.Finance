@@ -49,6 +49,39 @@ public sealed class PrintPageTests : FinanceTestContext
         page.FindAll("[role=alert]").ShouldBeEmpty();
     }
 
+    private static string WithEta(string status) => Invoice("Posted", "INV-2027-000001").Replace("\"version\": 3,",
+        $"\"version\": 3, \"etaStatus\": \"{status}\", \"etaUuid\": \"UUID-123\", \"etaLongId\": \"LONG-1\", \"etaShareUrl\": \"https://preprod.invoicing.eta.gov.eg/documents/UUID-123/share/LONG-1\",");
+
+    [Fact]
+    public void AValidInvoicePrintsTheEtaQrCodeAndId()
+    {
+        Api.Answers["/api/erp-masterdata/companies"] = Companies;
+        Api.Answers["/api/erp-finance/sales/HQ/5"] = WithEta("valid");
+        Api.Answers["/api/erp-finance/sales/HQ/5/eta-qr"] = """{ "svg": "<svg id=\"fn-test-qr\" xmlns=\"http://www.w3.org/2000/svg\"></svg>", "url": "https://preprod.invoicing.eta.gov.eg/documents/UUID-123/share/LONG-1" }""";
+
+        var page = Render<PrintInvoice>(p => p.Add(x => x.Company, "HQ").Add(x => x.Id, 5));
+
+        page.WaitForAssertion(() => page.Find("#fn-eta-block"));
+        page.Find("#fn-test-qr");
+        page.Find(".fn-sheet-uuid").TextContent.ShouldBe("UUID-123");
+        page.FindAll("#fn-eta-warning").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("rejected")]
+    [InlineData("cancelled")]
+    public void ARejectedOrCancelledInvoiceIsMarkedNotValidAndHasNoQrCode(string status)
+    {
+        Api.Answers["/api/erp-masterdata/companies"] = Companies;
+        Api.Answers["/api/erp-finance/sales/HQ/5"] = WithEta(status);
+
+        var page = Render<PrintInvoice>(p => p.Add(x => x.Company, "HQ").Add(x => x.Id, 5));
+
+        page.WaitForAssertion(() => page.Find("#fn-eta-warning").TextContent.ShouldContain("not a valid tax document"));
+        page.FindAll("#fn-eta-block").ShouldBeEmpty();
+        Api.Calls.ShouldNotContain(c => c.Path.EndsWith("/eta-qr"));
+    }
+
     [Fact]
     public void ADraftIsMarkedAsNotValid()
     {
