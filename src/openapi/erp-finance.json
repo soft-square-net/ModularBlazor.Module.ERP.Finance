@@ -6730,6 +6730,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "itemCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6802,6 +6808,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "itemCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

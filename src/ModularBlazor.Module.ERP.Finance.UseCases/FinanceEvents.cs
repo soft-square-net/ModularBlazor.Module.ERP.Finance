@@ -63,7 +63,14 @@ public sealed record JournalPosted(
 /// <param name="Kind">"invoice" or "credit-note".</param>
 public sealed record SalesPosted(
     string CompanyCode, string Kind, string Number, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
-    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber);
+    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber,
+    IReadOnlyList<SalesPostedLine>? Lines = null, string? PartyNameEn = null, string? PartyNameAr = null, string? PartyTaxNumber = null,
+    DateTimeOffset? PostedAt = null);
+
+/// <summary>A line of a posted sales document. <c>ItemCode</c> is MasterData's item, null for a line that names none.</summary>
+public sealed record SalesPostedLine(
+    int LineNumber, string? ItemCode, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, string? TaxCode, decimal TaxRate,
+    decimal Net, decimal Tax);
 
 /// <param name="Kind">"bill" or "debit-note".</param>
 /// <param name="SupplierNumber">The number on the supplier's own document.</param>

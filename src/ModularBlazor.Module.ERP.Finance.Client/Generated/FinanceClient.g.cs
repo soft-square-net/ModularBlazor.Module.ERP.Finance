@@ -10588,6 +10588,9 @@ namespace ModularBlazor.Module.ERP.Finance.Client
         [System.Text.Json.Serialization.JsonPropertyName("orderUnitPrice")]
         public decimal? OrderUnitPrice { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("itemCode")]
+        public string? ItemCode { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -10629,6 +10632,9 @@ namespace ModularBlazor.Module.ERP.Finance.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("orderPrice")]
         public decimal? OrderPrice { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("itemCode")]
+        public string? ItemCode { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

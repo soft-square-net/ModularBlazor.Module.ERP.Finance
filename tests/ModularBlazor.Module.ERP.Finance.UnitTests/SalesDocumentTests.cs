@@ -173,6 +173,16 @@ public sealed class SalesDocumentTests
     }
 
     [Fact]
+    public void ALineMayNameAnItemAndTheCodeIsCheckedAndKeptUpperCase()
+    {
+        var invoice = Invoice(Line(1, 10m) with { ItemCode = " pen-1 " });
+
+        invoice.Lines.Single().ItemCode.ShouldBe("PEN-1");
+        Should.Throw<DomainException>(() => Invoice(Line(1, 10m) with { ItemCode = "bad code" })).Message.ShouldContain("item code");
+        Invoice(Line(1, 10m)).Lines.Single().ItemCode.ShouldBeNull();
+    }
+
+    [Fact]
     public void ACreditNoteLineMayNameAnOrderLineToo()
     {
         var note = SalesDocument.Create(SalesKind.CreditNote, "HQ", "EGP", Customer, Day, Day, null, null, null, 1, "INV-1", [Matched(1, 5m)], Rates, "mona");

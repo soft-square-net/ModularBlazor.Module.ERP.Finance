@@ -10,7 +10,7 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 
 public sealed record SalesLineDto(
     int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, string? TaxCode, decimal TaxRate,
-    string RevenueAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice);
+    string RevenueAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice, string? ItemCode = null);
 
 public sealed record SalesSummaryDto(
     int Id, SalesKind Kind, string? Number, SalesStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
@@ -27,7 +27,7 @@ public sealed record SalesDto(
         d.PaymentTermCode, d.Reference, d.Notes, d.OriginalId, d.OriginalNumber, d.NetTotal, d.TaxTotal, d.GrossTotal, d.EntryNumber,
         d.CreatedBy, d.ApprovedBy, d.PostedBy, d.PostedAt, d.Version,
         [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice,
-            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice))]);
+            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.ItemCode))]);
 
     public static SalesSummaryDto Summary(SalesDocument d) => new(d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode,
         d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber);
@@ -229,7 +229,10 @@ public sealed class PostSalesHandler(
             events.Publish(FinanceEvents.SalesPosted,
                 new SalesPosted(document.CompanyCode, document.Kind == SalesKind.Invoice ? "invoice" : "credit-note", number, document.Date,
                     document.DueDate, document.PartyCode, document.Currency, document.NetTotal, document.TaxTotal, document.GrossTotal,
-                    entry.Number!, document.OriginalNumber),
+                    entry.Number!, document.OriginalNumber,
+                    [.. document.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesPostedLine(l.LineNumber, l.ItemCode, l.Description, l.Quantity, l.UnitPrice,
+                        l.DiscountPercent, l.TaxCode, l.TaxRate, l.Net, l.Tax))],
+                    document.PartyNameEn, document.PartyNameAr, document.PartyTaxNumber, document.PostedAt),
                 $"sales:{document.CompanyCode}:{number}");
             await entries.AddAsync(entry, token); // one SaveChanges: the entry and the document's new state
             return SalesDto.From(document);

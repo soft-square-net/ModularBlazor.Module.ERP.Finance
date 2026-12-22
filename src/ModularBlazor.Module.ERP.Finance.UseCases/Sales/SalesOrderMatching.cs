@@ -83,7 +83,8 @@ public sealed class InvoiceMatching(IRepository<SalesOrderCopy> orders)
         {
             if (string.IsNullOrWhiteSpace(l.Order)) return l with { Order = null, OrderLine = null, OrderPrice = null };
             var price = found[Name(l.Order)].Lines.First(x => x.LineNumber == l.OrderLine).UnitPrice;
-            return l with { Order = Name(l.Order), UnitPrice = price, OrderPrice = price };
+            var matchedLine = found[Name(l.Order)].Lines.First(x => x.LineNumber == l.OrderLine);
+            return l with { Order = Name(l.Order), UnitPrice = price, OrderPrice = price, ItemCode = matchedLine.ItemCode };
         })]);
     }
 

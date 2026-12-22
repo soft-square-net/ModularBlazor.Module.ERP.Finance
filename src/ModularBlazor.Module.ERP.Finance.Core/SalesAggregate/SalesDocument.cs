@@ -17,10 +17,11 @@ public enum SalesStatus
 
 /// <summary>A line as it is typed. The tax code gives the rate; the revenue account is where the net amount is booked.</summary>
 /// <param name="Order">An invoice line can bill delivered goods of a Sales order line (<paramref name="OrderLine"/>), at the order's price.</param>
+/// <param name="ItemCode">The MasterData item sold, for e-invoicing (the tax authority wants an item on every line). A matched line takes its order line's item.</param>
 /// <param name="OrderPrice">The order's price, set by the server from its copy of the order; whatever is sent is replaced, and the line's price is this one.</param>
 public sealed record SalesLineInput(
     string? Description, decimal? Quantity, decimal? UnitPrice, decimal? DiscountPercent, string? TaxCode, string? RevenueAccount,
-    string? Order = null, int? OrderLine = null, decimal? OrderPrice = null);
+    string? Order = null, int? OrderLine = null, decimal? OrderPrice = null, string? ItemCode = null);
 
 /// <summary>The customer as MasterData described them when the document was written, kept on the document for good.</summary>
 public sealed record PartySnapshot(string Code, string NameEn, string NameAr, string? TaxNumber);
@@ -30,8 +31,9 @@ public sealed class SalesLine
     private SalesLine() { } // EF Core
 
     internal SalesLine(int number, string description, decimal quantity, decimal unitPrice, decimal discount, string? taxCode,
-        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null)
+        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null, string? itemCode = null)
     {
+        ItemCode = itemCode;
         (LineNumber, Description, Quantity, UnitPrice, DiscountPercent, TaxCode, TaxRate, RevenueAccount) =
             (number, description, quantity, unitPrice, discount, taxCode, taxRate, revenueAccount);
         (OrderNumber, OrderLine, OrderUnitPrice) = (order, orderLine, orderPrice);
@@ -43,6 +45,9 @@ public sealed class SalesLine
     public int Id { get; private set; }
     public int LineNumber { get; private set; }
     public string Description { get; private set; } = "";
+
+    /// <summary>The item sold, as MasterData codes it; null for a line that names none (a service typed by hand).</summary>
+    public string? ItemCode { get; private set; }
     public decimal Quantity { get; private set; }
     public decimal UnitPrice { get; private set; }
     public decimal DiscountPercent { get; private set; }
@@ -232,6 +237,10 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
 
         var account = Rules.AccountCode(line.RevenueAccount);
 
+        var itemCode = string.IsNullOrWhiteSpace(line.ItemCode) ? null : line.ItemCode.Trim().ToUpperInvariant();
+        if (itemCode is { Length: > 30 } || (itemCode is not null && !itemCode.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')))
+            throw Wrong("an item code is up to 30 English letters, digits or hyphens.");
+
         string? order = null;
         int? orderLine = null;
         decimal? orderPrice = null;
@@ -252,7 +261,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
             if (!rates.TryGetValue(taxCode, out rate)) throw Wrong($"there is no tax code {taxCode}.");
         }
 
-        return new SalesLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice);
+        return new SalesLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice, itemCode);
     }
 }
 

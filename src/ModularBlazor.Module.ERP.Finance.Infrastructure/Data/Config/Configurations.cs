@@ -192,6 +192,7 @@ public sealed class SalesDocumentConfiguration : IEntityTypeConfiguration<SalesD
             line.Property(l => l.Total).HasPrecision(19, 4);
             line.Property(l => l.OrderNumber).HasMaxLength(SalesOrderCopy.NumberMaxLength);
             line.Property(l => l.OrderUnitPrice).HasPrecision(19, 6);
+            line.Property(l => l.ItemCode).HasMaxLength(30);
         });
     }
 }

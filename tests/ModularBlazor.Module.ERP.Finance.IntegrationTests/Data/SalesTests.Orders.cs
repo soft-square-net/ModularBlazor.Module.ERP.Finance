@@ -54,6 +54,24 @@ public sealed partial class SalesTests
     }
 
     [Fact]
+    public async Task PostingTellsEInvoicingTheWholeDocumentWithItsLinesAndItems()
+    {
+        await SeedOrderAsync("o1e");
+        var draft = await DraftAsync("o1e", lines: [Matched(4), new SalesLineInput("Delivery", 1, 10m, null, null, "4101", ItemCode: "svc-ship")]);
+        draft.IsSuccess.ShouldBeTrue(Why(draft));
+        (draft.Value.Lines[0].ItemCode, draft.Value.Lines[1].ItemCode).ShouldBe(("PEN", "SVC-SHIP")); // the order line's item; the typed one, upper case
+
+        var approved = await ApproveAsync("o1e", draft.Value);
+        await using var context = database.For("o1e");
+        var books = new Books(context);
+        (await books.Post.Handle(new PostSalesCommand("HQ", approved.Value.Id, approved.Value.Version), Ct)).IsSuccess.ShouldBeTrue();
+
+        var posted = (SalesPosted)books.Published.Single(e => e.Type == FinanceEvents.SalesPosted).Data;
+        posted.Lines!.Select(l => (l.LineNumber, l.ItemCode, l.Quantity, l.UnitPrice, l.Net)).ShouldBe([(1, "PEN", 4m, 5m, 20m), (2, "SVC-SHIP", 1m, 10m, 10m)]);
+        (posted.PartyNameEn, posted.PostedAt.HasValue).ShouldBe((draft.Value.PartyNameEn, true));
+    }
+
+    [Fact]
     public async Task AnInvoiceCannotClaimMoreThanWasDeliveredAndNotYetInvoiced()
     {
         await SeedOrderAsync("o2"); // 10 ordered, 6 delivered

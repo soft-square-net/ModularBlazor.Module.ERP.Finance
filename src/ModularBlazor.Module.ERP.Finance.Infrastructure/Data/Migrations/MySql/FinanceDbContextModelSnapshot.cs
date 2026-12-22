@@ -1427,6 +1427,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.MySql
                                 .HasPrecision(7, 2)
                                 .HasColumnType("decimal(7,2)");
 
+                            b1.Property<string>("ItemCode")
+                                .HasMaxLength(30)
+                                .HasColumnType("varchar(30)");
+
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("int");
 

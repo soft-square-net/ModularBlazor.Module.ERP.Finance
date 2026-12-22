@@ -1471,6 +1471,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Postgr
                                 .HasPrecision(7, 2)
                                 .HasColumnType("numeric(7,2)");
 
+                            b1.Property<string>("ItemCode")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)");
+
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("integer");
 

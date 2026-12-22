@@ -211,7 +211,8 @@ is corrected by a **credit note**.
 | `POST /sales/{company}/{id}/approve` | `erp-finance.sales.approve` |
 | `POST /sales/{company}/{id}/post` | `erp-finance.sales.post` |
 
-Posting publishes `erp-finance.sales-posted.v1` (company, kind, number, dates, customer, net, tax, gross, entry number).
+Posting publishes `erp-finance.sales-posted.v1` (company, kind, number, dates, customer with names and tax number, net, tax, gross, entry number, and the lines with
+item code, quantity, price, discount and tax). A line may name a MasterData item (`ItemCode`); a line matched to an order line takes the order line's item. EInvoicing reads this event.
 
 ## Supplier bills and debit notes
 

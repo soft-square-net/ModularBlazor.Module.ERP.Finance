@@ -1484,6 +1484,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                                 .HasPrecision(7, 2)
                                 .HasColumnType("DECIMAL(7,2)");
 
+                            b1.Property<string>("ItemCode")
+                                .HasMaxLength(30)
+                                .HasColumnType("NVARCHAR2(30)");
+
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("NUMBER(10)");
 

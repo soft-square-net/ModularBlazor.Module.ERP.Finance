@@ -278,6 +278,7 @@
     new() { Key = "discount", Title = L["Discount %"], Role = DocumentColumnRole.Discount },
     new() { Key = "tax", Title = L["Tax"], Role = DocumentColumnRole.Tax, List = "tax" },
     new() { Key = "account", Title = L["Revenue account"], Type = DocumentColumnType.Code, List = "revenue", ShowName = true, Required = true },
+    new() { Key = "item", Title = L["Item code"], Type = DocumentColumnType.Text },
     new() { Key = "order", Title = L["Order"], Type = DocumentColumnType.Text },
     new() { Key = "orderLine", Title = L["Order line"], Type = DocumentColumnType.Number, Decimals = 0 },
     new() { Key = "net", Title = L["Net"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Net },
@@ -392,6 +393,7 @@
         .With("quantity", (credit ? l.InvoicedQuantity : l.Invoiceable).ToString("0.####", CultureInfo.InvariantCulture))
         .With("price", l.UnitPrice.ToString("0.######", CultureInfo.InvariantCulture))
         .With("account", account)
+        .With("item", l.ItemCode)
         .With("order", order.Number)
         .With("orderLine", l.LineNumber.ToString(CultureInfo.InvariantCulture)));
     }
@@ -425,6 +427,7 @@
       .With("discount", l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture))
       .With("tax", l.TaxCode)
       .With("account", l.RevenueAccount)
+      .With("item", l.ItemCode)
       .With("order", l.OrderNumber)
       .With("orderLine", l.OrderLine?.ToString(CultureInfo.InvariantCulture));
 
@@ -438,6 +441,7 @@
       DiscountPercent = r.Decimal("discount"),
       TaxCode = r.Text("tax").Length == 0 ? null : r.Text("tax"),
       RevenueAccount = r.Text("account"),
+      ItemCode = r.Text("item").Length == 0 ? null : r.Text("item"),
       Order = r.Text("order").Length == 0 ? null : r.Text("order"),
       OrderLine = int.TryParse(r.Text("orderLine"), NumberStyles.None, CultureInfo.InvariantCulture, out var orderLine) ? orderLine : null
     })
