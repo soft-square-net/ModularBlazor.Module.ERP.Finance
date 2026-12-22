@@ -103,20 +103,22 @@
         <label class="fn-field">@L["Reference"]<input id="fn-reference" class="mud-input-slot" dir="auto" maxlength="100" @bind="_reference" disabled="@(!Editable)" /></label>
         <label class="fn-field fn-grow">@L["Notes"]<input id="fn-notes" class="mud-input-slot" dir="auto" maxlength="500" @bind="_notes" disabled="@(!Editable)" /></label>
       </div>
-      @if (_kind == SalesKind.Invoice && Editable)
+      @if (Editable)
       {
         <div class="fn-entry-head">
-          <label class="fn-field">@L["Invoice goods of sales order"]
+          <label class="fn-field">@(_kind == SalesKind.Invoice ? L["Invoice goods of sales order"] : L["Credit goods of sales order"])
             <select id="fn-order" class="mud-input-slot" value="" @onchange="ChooseOrderAsync" disabled="@Busy">
               <option value="">@L["Choose an order"]</option>
-              @foreach (var o in _orders.Where(o => _party.Trim().Length == 0 || o.CustomerCode == _party.Trim().ToUpperInvariant()))
+              @foreach (var o in _orders.Where(o => (_kind == SalesKind.Invoice || o.HasInvoiced == true) && (_party.Trim().Length == 0 || o.CustomerCode == _party.Trim().ToUpperInvariant())))
               {
                 <option value="@o.Number">@($"{o.Number} - {o.CustomerCode}")</option>
               }
             </select>
           </label>
         </div>
-        <p id="fn-order-note" class="mud-typography mud-typography-caption fn-muted">@L["An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold."]</p>
+        <p id="fn-order-note" class="mud-typography mud-typography-caption fn-muted">@(_kind == SalesKind.Invoice
+          ? L["An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold."]
+          : L["An order line credits at most what was invoiced, at the order's price. Returned goods come back into stock with a receipt against the order in Inventory."])</p>
       }
       <p class="mud-typography mud-typography-caption fn-muted">@L["Leave the due date empty to work it out from the payment term (the customer's, unless one is typed)."]</p>
 
@@ -368,12 +370,11 @@
       await RunAsync(async () => _invoices = [.. (await Api.ListSalesAsync(_company, SalesKind.Invoice, SalesStatus.Posted, null, 0, 100)).Items]);
       if (Error is not null) return;
     }
-    if (kind == SalesKind.Invoice)
-      await RunAsync(async () => _orders = [.. await Api.ListSalesOrdersAsync(_company, null, true)], toast: false);
+    await RunAsync(async () => _orders = [.. await Api.ListSalesOrdersAsync(_company, null, kind == SalesKind.Invoice)], toast: false);
     Show(null, kind);
   }
 
-  /// <summary>Adds the lines of an order that were delivered and not yet invoiced, at the order's price. The revenue account is the last one typed.</summary>
+  /// <summary>Adds the lines of an order that were delivered and not yet invoiced (a credit note: those invoiced), at the order's price. The revenue account is the last one typed.</summary>
   private Task ChooseOrderAsync(ChangeEventArgs e) => RunAsync(async () =>
   {
     var number = e.Value?.ToString() ?? "";
@@ -382,12 +383,13 @@
     if (_party.Trim().Length == 0) _party = order.CustomerCode;
     var rows = (await _grid.GetRowsAsync()).Where(r => r.Text("description").Length + r.Text("order").Length + r.Text("account").Length > 0).ToList();
     var account = rows.Select(r => r.Text("account")).LastOrDefault(a => a.Length > 0) ?? "";
-    foreach (var l in order.Lines.Where(l => l.Invoiceable > 0))
+    var credit = _kind == SalesKind.CreditNote;
+    foreach (var l in order.Lines.Where(l => (credit ? l.InvoicedQuantity : l.Invoiceable) > 0))
     {
       if (rows.Any(r => r.Text("order") == order.Number && r.Text("orderLine") == l.LineNumber.ToString(CultureInfo.InvariantCulture))) continue;
       rows.Add(new DocumentLine { Id = Guid.NewGuid().ToString("N") }
         .With("description", l.ItemCode)
-        .With("quantity", l.Invoiceable.ToString("0.####", CultureInfo.InvariantCulture))
+        .With("quantity", (credit ? l.InvoicedQuantity : l.Invoiceable).ToString("0.####", CultureInfo.InvariantCulture))
         .With("price", l.UnitPrice.ToString("0.######", CultureInfo.InvariantCulture))
         .With("account", account)
         .With("order", order.Number)

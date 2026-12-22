@@ -237,10 +237,9 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
         decimal? orderPrice = null;
         if (!string.IsNullOrWhiteSpace(line.Order))
         {
-            if (kind != SalesKind.Invoice) throw Wrong("only an invoice is matched to an order.");
-            if (line.OrderLine is null or <= 0) throw Wrong("choose the order line this invoices.");
+            if (line.OrderLine is null or <= 0) throw Wrong(kind == SalesKind.Invoice ? "choose the order line this invoices." : "choose the order line this credits.");
             if (line.OrderPrice is not { } given || given < 0 || given > MaxAmount || decimal.Round(given, 6) != given) throw Wrong("the order's price is missing.");
-            if (price != given) throw Wrong("an order's goods are invoiced at the order's price.");
+            if (price != given) throw Wrong(kind == SalesKind.Invoice ? "an order's goods are invoiced at the order's price." : "an order's goods are credited at the order's price.");
             (order, orderLine, orderPrice) = (line.Order.Trim().ToUpperInvariant(), line.OrderLine, given);
         }
         else if (line.OrderLine is not null) throw Wrong("an order line goes with an order.");

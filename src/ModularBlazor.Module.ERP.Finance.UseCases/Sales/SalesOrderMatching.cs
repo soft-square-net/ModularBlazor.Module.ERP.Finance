@@ -7,7 +7,7 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 
 public sealed record SalesOrderLineView(int LineNumber, string ItemCode, decimal Quantity, decimal UnitPrice, decimal DeliveredQuantity, decimal InvoicedQuantity, decimal Invoiceable);
 
-public sealed record SalesOrderSummary(string Number, string Status, string CustomerCode, string Currency, bool HasInvoiceable);
+public sealed record SalesOrderSummary(string Number, string Status, string CustomerCode, string Currency, bool HasInvoiceable, bool HasInvoiced = false);
 
 public sealed record SalesOrderView(string Number, string Status, string CustomerCode, string Currency, IReadOnlyList<SalesOrderLineView> Lines)
 {
@@ -26,7 +26,7 @@ public sealed class ListSalesOrdersHandler(IReadRepository<SalesOrderCopy> order
         var customer = string.IsNullOrWhiteSpace(query.Customer) ? null : query.Customer.Trim().ToUpperInvariant();
         var list = await orders.ListAsync(new SalesOrderCopiesSpec(query.Company.Trim().ToUpperInvariant(), customer), ct);
         return Result<IReadOnlyList<SalesOrderSummary>>.Success(
-            [.. list.Select(o => new SalesOrderSummary(o.Number, o.Status, o.CustomerCode, o.Currency, o.Lines.Any(l => l.Invoiceable > 0))).Where(o => !query.InvoiceableOnly || o.HasInvoiceable)]);
+            [.. list.Select(o => new SalesOrderSummary(o.Number, o.Status, o.CustomerCode, o.Currency, o.Lines.Any(l => l.Invoiceable > 0), o.Lines.Any(l => l.InvoicedQuantity > 0))).Where(o => !query.InvoiceableOnly || o.HasInvoiceable)]);
     }
 }
 
@@ -74,11 +74,10 @@ public sealed class InvoiceMatching(IRepository<SalesOrderCopy> orders)
     {
         var matched = lines.Where(l => !string.IsNullOrWhiteSpace(l.Order)).ToList();
         if (matched.Count == 0) return Result<IReadOnlyList<SalesLineInput>>.Success(lines);
-        if (kind != SalesKind.Invoice) return Result<IReadOnlyList<SalesLineInput>>.Invalid(new ValidationError("lines", "Only an invoice is matched to an order."));
 
         var found = await LoadAsync(company, matched.Select(l => Name(l.Order)), ct);
         var wanted = lines.Select((l, i) => (No: i + 1, Order: Name(l.Order), Line: l.OrderLine ?? 0, Quantity: l.Quantity ?? 0m)).Where(w => w.Order.Length > 0);
-        if (Check(partyCode, wanted, found) is { } why) return Result<IReadOnlyList<SalesLineInput>>.Conflict(why);
+        if (Check(partyCode, kind == SalesKind.CreditNote, wanted, found) is { } why) return Result<IReadOnlyList<SalesLineInput>>.Conflict(why);
 
         return Result<IReadOnlyList<SalesLineInput>>.Success([.. lines.Select(l =>
         {
@@ -98,11 +97,11 @@ public sealed class InvoiceMatching(IRepository<SalesOrderCopy> orders)
         var matched = document.Lines.Where(l => l.IsMatched).ToList();
         if (matched.Count == 0) return (null, new Dictionary<string, SalesOrderCopy>());
         var found = await LoadAsync(document.CompanyCode, matched.Select(l => l.OrderNumber!), ct);
-        return (Check(document.PartyCode, matched.Select(l => (l.LineNumber, l.OrderNumber!, l.OrderLine ?? 0, l.Quantity)), found), found);
+        return (Check(document.PartyCode, document.Kind == SalesKind.CreditNote, matched.Select(l => (l.LineNumber, l.OrderNumber!, l.OrderLine ?? 0, l.Quantity)), found), found);
     }
 
     private static string? Check(
-        string partyCode, IEnumerable<(int No, string Order, int Line, decimal Quantity)> wanted, IReadOnlyDictionary<string, SalesOrderCopy> found)
+        string partyCode, bool credit, IEnumerable<(int No, string Order, int Line, decimal Quantity)> wanted, IReadOnlyDictionary<string, SalesOrderCopy> found)
     {
         var all = wanted.ToList();
         foreach (var (no, number, line, _) in all)
@@ -116,6 +115,13 @@ public sealed class InvoiceMatching(IRepository<SalesOrderCopy> orders)
         {
             var ordered = found[group.Key.Order].Lines.First(l => l.LineNumber == group.Key.Line);
             var quantity = group.Sum(w => w.Quantity);
+            if (credit)
+            {
+                if (quantity > ordered.InvoicedQuantity)
+                    return $"Line {group.First().No}: order {group.Key.Order} line {ordered.LineNumber} ({ordered.ItemCode}) has {ordered.InvoicedQuantity:0.####} invoiced; " +
+                           $"the credit note has {quantity:0.####}. A credit note takes back only what was invoiced.";
+                continue;
+            }
             if (quantity > ordered.Invoiceable)
                 return $"Line {group.First().No}: order {group.Key.Order} line {ordered.LineNumber} ({ordered.ItemCode}) has {ordered.Invoiceable:0.####} delivered and not yet invoiced; " +
                        $"the invoice has {quantity:0.####}. Goods are invoiced after they are delivered.";
@@ -128,11 +134,12 @@ public sealed class InvoiceMatching(IRepository<SalesOrderCopy> orders)
     {
         var matched = document.Lines.Where(l => l.IsMatched).ToList();
         if (matched.Count == 0) return;
-        foreach (var line in matched) orders[line.OrderNumber!].Invoice(line.OrderLine!.Value, line.Quantity);
+        var sign = document.Kind == SalesKind.CreditNote ? -1m : 1m; // a credit note takes back what was invoiced; Sales is told with negative quantities
+        foreach (var line in matched) orders[line.OrderNumber!].Invoice(line.OrderLine!.Value, sign * line.Quantity);
         events.Publish(
             FinanceEvents.OrderInvoiced,
             new OrderInvoiced(document.CompanyCode, number, document.PartyCode,
-                [.. matched.Select(l => new OrderInvoicedLine(l.OrderNumber!, l.OrderLine!.Value, l.Quantity, l.Net))]),
+                [.. matched.Select(l => new OrderInvoicedLine(l.OrderNumber!, l.OrderLine!.Value, sign * l.Quantity, sign * l.Net))]),
             $"order-invoiced:{document.CompanyCode}:{number}");
     }
 }

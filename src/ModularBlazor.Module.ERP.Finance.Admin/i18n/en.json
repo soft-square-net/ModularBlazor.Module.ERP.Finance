@@ -309,5 +309,7 @@
   "Inventory control account (the stock value: only Inventory's postings reach it; the period close compares it with Inventory)": "Inventory control account (the stock value: only Inventory's postings reach it; the period close compares it with Inventory)",
   "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)": "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)",
   "Invoice goods of sales order": "Invoice goods of sales order",
-  "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.": "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold."
+  "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.": "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.",
+  "Credit goods of sales order": "Credit goods of sales order",
+  "An order line credits at most what was invoiced, at the order's price. Returned goods come back into stock with a receipt against the order in Inventory.": "An order line credits at most what was invoiced, at the order's price. Returned goods come back into stock with a receipt against the order in Inventory."
 }

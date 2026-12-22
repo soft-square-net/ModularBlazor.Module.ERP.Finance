@@ -10701,6 +10701,9 @@ namespace ModularBlazor.Module.ERP.Finance.Client
         [System.Text.Json.Serialization.JsonPropertyName("hasInvoiceable")]
         public bool HasInvoiceable { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("hasInvoiced")]
+        public bool? HasInvoiced { get; set; } = false;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

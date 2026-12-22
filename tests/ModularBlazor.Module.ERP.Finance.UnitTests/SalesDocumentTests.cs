@@ -173,9 +173,14 @@ public sealed class SalesDocumentTests
     }
 
     [Fact]
-    public void OnlyAnInvoiceIsMatchedToAnOrder() =>
+    public void ACreditNoteLineMayNameAnOrderLineToo()
+    {
+        var note = SalesDocument.Create(SalesKind.CreditNote, "HQ", "EGP", Customer, Day, Day, null, null, null, 1, "INV-1", [Matched(1, 5m)], Rates, "mona");
+
+        note.Lines.Single().IsMatched.ShouldBeTrue();
         Should.Throw<DomainException>(() => SalesDocument.Create(SalesKind.CreditNote, "HQ", "EGP", Customer, Day, Day, null, null, null, 1, "INV-1",
-            [Matched(1, 5m)], Rates, "mona")).Message.ShouldContain("only an invoice");
+            [Matched(1, 5m, orderLine: null)], Rates, "mona")).Message.ShouldContain("choose the order line this credits");
+    }
 
     [Fact]
     public void ANewYearNeedsNoCountersAdded()

@@ -309,5 +309,7 @@
   "Inventory control account (the stock value: only Inventory's postings reach it; the period close compares it with Inventory)": "حساب رقابة المخزون (قيمة المخزون: لا يصل إليه إلا ترحيل المخزون، ويقارنه إقفال الفترة بالمخزون)",
   "Goods received, not invoiced control account (receipts against orders credit it; matching bills clear it)": "حساب رقابة البضاعة المستلمة غير المفوترة (تُدائنه الاستلامات على الأوامر وتُقفله الفواتير المطابقة)",
   "Invoice goods of sales order": "فوتر بضاعة أمر بيع",
-  "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.": "يُفوتر سطر الأمر ما سُلِّم ولم يُفوتر بعد فقط، بسعر الأمر. وقد سجّل التسليم تكلفة البضاعة المباعة."
+  "An order line invoices at most what was delivered and not yet invoiced, at the order's price. Delivery already booked the cost of goods sold.": "يُفوتر سطر الأمر ما سُلِّم ولم يُفوتر بعد فقط، بسعر الأمر. وقد سجّل التسليم تكلفة البضاعة المباعة.",
+  "Credit goods of sales order": "إشعار دائن لبضاعة أمر بيع",
+  "An order line credits at most what was invoiced, at the order's price. Returned goods come back into stock with a receipt against the order in Inventory.": "يخصم بند الأمر ما فُوتر كحد أقصى، بسعر الأمر. تعود البضاعة المرتجعة إلى المخزون بإيصال على الأمر في المخزون."
 }

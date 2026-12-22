@@ -12,7 +12,7 @@ public sealed class SalesPageTests : FinanceTestContext
         Api.Answers["/api/erp-masterdata/currencies"] = """[ { "code": "EGP", "decimals": 2 } ]""";
         Api.Answers["/api/erp-finance/sales/lookups/tax-codes"] = """[ { "code": "VAT14", "nameEn": "VAT 14%", "nameAr": "ضريبة 14%", "kind": "Vat", "rate": 14 } ]""";
         Api.Answers[Sales] = items;
-        Api.Answers["/api/erp-finance/sales-orders/HQ"] = """[ { "number": "SO-2027-000001", "status": "Approved", "customerCode": "C001", "currency": "EGP", "hasInvoiceable": true } ]""";
+        Api.Answers["/api/erp-finance/sales-orders/HQ"] = """[ { "number": "SO-2027-000001", "status": "Approved", "customerCode": "C001", "currency": "EGP", "hasInvoiceable": true, "hasInvoiced": true } ]""";
         Api.Answers["/api/erp-finance/sales-orders/HQ/SO-2027-000001"] = """
             { "number": "SO-2027-000001", "status": "Approved", "customerCode": "C001", "currency": "EGP",
               "lines": [ { "lineNumber": 1, "itemCode": "PEN", "quantity": 10, "unitPrice": 5, "deliveredQuantity": 6, "invoicedQuantity": 2, "invoiceable": 4 } ] }
@@ -55,7 +55,7 @@ public sealed class SalesPageTests : FinanceTestContext
     }
 
     [Fact]
-    public void ACreditNoteHasNoOrderPicker()
+    public void ACreditNoteOffersTheOrdersWithInvoicedGoods()
     {
         Answer(Two);
         var page = Render<Sales>();
@@ -64,7 +64,7 @@ public sealed class SalesPageTests : FinanceTestContext
         page.Find("#fn-new-credit").Click();
 
         page.Find("#fn-original");
-        page.FindAll("#fn-order").ShouldBeEmpty();
+        page.WaitForAssertion(() => page.Find("#fn-order").InnerHtml.ShouldContain("SO-2027-000001"));
     }
 
     [Fact]

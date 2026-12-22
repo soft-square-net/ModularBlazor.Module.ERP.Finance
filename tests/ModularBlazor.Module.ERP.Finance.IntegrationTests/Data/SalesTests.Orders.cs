@@ -104,14 +104,37 @@ public sealed partial class SalesTests
     }
 
     [Fact]
-    public async Task OnlyAnInvoiceIsMatchedToAnOrder()
+    public async Task ACreditNoteNamingOrderLinesLowersTheInvoicedQuantityAndTellsSalesWithNegativeQuantities()
     {
         await SeedOrderAsync("o7");
-        var invoice = await IssueAsync("o7");
+        var invoice = await IssueAsync("o7", lines: [Matched(4), Service(2, 100m)]); // 4 pens invoiced at 5
 
-        var note = await DraftAsync("o7", SalesKind.CreditNote, invoice.Id, Matched(1));
+        var note = await DraftAsync("o7", SalesKind.CreditNote, invoice.Id, Matched(3));
+        note.IsSuccess.ShouldBeTrue(Why(note));
+        note.Value.Lines[0].UnitPrice.ShouldBe(5m); // the order's price, whatever was sent
+        var approved = await ApproveAsync("o7", note.Value);
+        approved.IsSuccess.ShouldBeTrue(Why(approved));
+        await using var context = database.For("o7");
+        var books = new Books(context);
+        var posted = await books.Post.Handle(new PostSalesCommand("HQ", approved.Value.Id, approved.Value.Version), Ct);
+        posted.IsSuccess.ShouldBeTrue(Why(posted));
+
+        var told = (OrderInvoiced)books.Published.Single(e => e.Type == FinanceEvents.OrderInvoiced).Data;
+        (told.Lines.Single().Quantity, told.Lines.Single().Net).ShouldBe((-3m, -15m));
+        var line = (await OrderAsync("o7")).Lines.Single(l => l.LineNumber == 1);
+        (line.InvoicedQuantity, line.Invoiceable).ShouldBe((1m, 5m)); // 6 delivered, 1 still invoiced
+    }
+
+    [Fact]
+    public async Task ACreditNoteCannotTakeBackMoreThanWasInvoicedOfTheOrderLine()
+    {
+        await SeedOrderAsync("o7b");
+        var invoice = await IssueAsync("o7b", lines: [Matched(4), Service(2, 100m)]);
+
+        var note = await DraftAsync("o7b", SalesKind.CreditNote, invoice.Id, Matched(5));
 
         note.IsSuccess.ShouldBeFalse();
+        Why(note).ShouldContain("has 4 invoiced");
     }
 
     [Fact]

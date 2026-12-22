@@ -190,12 +190,16 @@ is corrected by a **credit note**.
   (`erp-sales.order-changed.v1`: the lines, their price, what was delivered) and counts what posted invoices claimed.
   A matched line invoices at most what was **delivered and not yet invoiced**, of an order of the **same customer**, at the
   **order's price** (read from the copy; what is sent is replaced). The check runs when the draft is saved, when it is
-  approved and again inside the posting transaction, so two invoices cannot claim the same goods. Only invoices are matched,
-  not credit notes. The line still names its revenue account and tax code; **delivery already booked the cost of goods sold**
+  approved and again inside the posting transaction, so two invoices cannot claim the same goods. The line still names its revenue account and tax code; **delivery already booked the cost of goods sold**
   (see Inventory), so posting books only the revenue side. Posting publishes `erp-finance.order-invoiced.v1` (invoice, order,
   order line, quantity, net) and moves the invoiced quantity on the copy; **Sales** records it on the order.
   `GET /sales-orders/{company}?customer=&invoiceableOnly=` and `GET /sales-orders/{company}/{number}` (permission
   `erp-finance.sales.read`) list the orders and what is left to invoice.
+- **Credit notes against order lines** (G13): a credit note line can name the order line too (pick the order on the credit note
+  screen; it offers the orders with invoiced goods and fills what was invoiced). It credits at most what was **invoiced** of
+  that line, at the order's price. Posting lowers the invoiced quantity on the copy and publishes `order-invoiced` with
+  **negative** quantities and net, so Sales lowers the invoiced quantity of the order too. That frees the goods for Inventory to
+  take back (a customer return, see Inventory) and for a new invoice.
 - **A customer's open balance** (what their posted invoices leave unsettled, after credit notes and approved receipts):
   `GET /sales-orders/{company}/customers/{customer}/balance` (permission `erp-finance.sales.read`). Sales asks it, as the
   caller, to check a customer's credit limit when it approves an order.
