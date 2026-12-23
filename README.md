@@ -355,7 +355,7 @@ seven days, so the past cannot be read back; an admin has Finance **send its cur
 
 - `POST /api/erp-finance/replay/{company}?events=` with the permission `erp-finance.replay` (not held while acting as another user). Nothing else
   changes: no document, entry or number is touched, and the call returns how many events of each kind were sent.
-- `events` is a comma separated list of `bank-account-changed`, `sales-posted`, `purchase-posted`, `treasury-posted`, `journal-posted` (the full type
+- `events` is a comma separated list of `account-changed` (the chart of accounts, for Budgeting), `bank-account-changed`, `sales-posted`, `purchase-posted`, `treasury-posted`, `journal-posted` (the full type
   `erp-finance.journal-posted.v1` is accepted too). Naming nothing sends **all but `sales-posted`**: EInvoicing reads that event and queues a posted
   invoice it has not seen for the tax authority, so sending invoices again is a choice made by name. Every replayed `sales-posted` carries
   `replayed: true`; a receiver that acts on a new invoice must not act on a replayed one (EInvoicing does not look at the flag yet).

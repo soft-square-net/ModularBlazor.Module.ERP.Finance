@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Data.Messaging;
+using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
@@ -36,7 +37,7 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
 
     private static ReplayHandler HandlerFor(FinanceDbContext context) =>
         new(new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()),
-            new EfRepository<BankAccount>(context), new EfRepository<SalesDocument>(context), new EfRepository<PurchaseDocument>(context),
+            new EfRepository<Account>(context), new EfRepository<BankAccount>(context), new EfRepository<SalesDocument>(context), new EfRepository<PurchaseDocument>(context),
             new EfRepository<TreasuryDocument>(context), new EfRepository<JournalEntry>(context), new EfRepository<BankAccount>(context), RealEvents(context));
 
     private static SalesDocument Invoice(string company, string number, bool post)
@@ -88,6 +89,9 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
     {
         context.Add(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1));
         context.Add(CompanyCopy.Create("BR", "Branch", "فرع", "EGP", true, 1));
+        context.Add(Account.Create("HQ", "5110", "Travel", null, AccountType.Expense, false));
+        context.Add(Account.Create("HQ", "1101", "Cash", null, AccountType.Asset, false));
+        context.Add(Account.Create("BR", "5110", "Travel", null, AccountType.Expense, false)); // another company's
         context.Add(BankAccount.Create("HQ", "CIB", "CIB", null, BankAccountKind.Bank, "1102", null));
         context.Add(BankAccount.Create("BR", "NBE", "NBE", null, BankAccountKind.Bank, "1102", null));
         context.Add(Invoice("HQ", "INV-2027-000001", post: true));
@@ -113,10 +117,11 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
 
         result.Company.ShouldBe("HQ");
         result.Sent.Select(s => (s.Event, s.Sent)).ShouldBe(
-            [(ReplayKinds.BankAccounts, 1), (ReplayKinds.Purchases, 1), (ReplayKinds.Treasury, 1), (ReplayKinds.Journal, 1)]);
+            [(ReplayKinds.Accounts, 2), (ReplayKinds.BankAccounts, 1), (ReplayKinds.Purchases, 1), (ReplayKinds.Treasury, 1), (ReplayKinds.Journal, 1)]);
         result.NotSent.ShouldBe([ReplayKinds.Sales]);
 
         var written = await WrittenAsync(context, "replay-default", Ct);
+        written.Count(m => m.Type == FinanceEvents.AccountChanged).ShouldBe(2);
         written.Count(m => m.Type == FinanceEvents.BankAccountChanged).ShouldBe(1);
         written.Count(m => m.Type == FinanceEvents.PurchasePosted).ShouldBe(1);
         written.Count(m => m.Type == FinanceEvents.TreasuryPosted).ShouldBe(1);

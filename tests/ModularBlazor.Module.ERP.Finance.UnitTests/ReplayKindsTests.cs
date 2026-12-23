@@ -10,12 +10,13 @@ public sealed class ReplayKindsTests
     [InlineData("  Journal-Posted ", "journal-posted")]
     [InlineData("erp-finance.purchase-posted.v1", "purchase-posted")]
     [InlineData("bank-account-changed", "bank-account-changed")]
+    [InlineData("erp-finance.account-changed.v1", "account-changed")]
     public void AnEventIsNamedWithOrWithoutItsPrefixAndVersion(string given, string expected) => ReplayKinds.Normalize(given).ShouldBe(expected);
 
     [Theory]
     [InlineData("")]
     [InlineData("order-billed")]
-    [InlineData("erp-finance.account-changed.v1")]
+    [InlineData("erp-finance.order-billed.v1")]
     public void AnEventThatCannotBeReplayedHasNoName(string given) => ReplayKinds.Normalize(given).ShouldBeNull();
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class ReplayKindsTests
     {
         string[] published =
         [
-            FinanceEvents.BankAccountChanged, FinanceEvents.SalesPosted, FinanceEvents.PurchasePosted, FinanceEvents.TreasuryPosted, FinanceEvents.JournalPosted
+            FinanceEvents.AccountChanged, FinanceEvents.BankAccountChanged, FinanceEvents.SalesPosted, FinanceEvents.PurchasePosted, FinanceEvents.TreasuryPosted, FinanceEvents.JournalPosted
         ];
         ReplayKinds.All.Select(k => $"erp-finance.{k}.v1").ShouldBe(published, ignoreOrder: true);
     }

@@ -1,5 +1,6 @@
 using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Core;
+using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
@@ -14,19 +15,20 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Replay;
 /// <summary>The events a replay can send again, by the name an admin gives them (the event type without its module prefix and version).</summary>
 public static class ReplayKinds
 {
+    public const string Accounts = "account-changed";
     public const string BankAccounts = "bank-account-changed";
     public const string Sales = "sales-posted";
     public const string Purchases = "purchase-posted";
     public const string Treasury = "treasury-posted";
     public const string Journal = "journal-posted";
 
-    public static IReadOnlyList<string> All { get; } = [BankAccounts, Sales, Purchases, Treasury, Journal];
+    public static IReadOnlyList<string> All { get; } = [Accounts, BankAccounts, Sales, Purchases, Treasury, Journal];
 
     /// <summary>
     /// What a replay sends when the admin names nothing: all but <see cref="Sales"/>. A module that queues a new invoice for the tax authority (EInvoicing) reads
     /// <c>sales-posted</c>, so sending invoices again is a choice made by name (each event carries <c>replayed: true</c>, for a module that must not act on it).
     /// </summary>
-    public static IReadOnlyList<string> Default { get; } = [BankAccounts, Purchases, Treasury, Journal];
+    public static IReadOnlyList<string> Default { get; } = [Accounts, BankAccounts, Purchases, Treasury, Journal];
 
     public static string? Normalize(string? name)
     {
@@ -46,13 +48,13 @@ public sealed record ReplayResultDto(string Company, IReadOnlyList<ReplayCount> 
 /// <summary>
 /// Sends the company's current state again as the events it sent when it was posted or saved, for a module that joined later or lost its copy (Reporting).
 /// Outbox rows are deleted a week after they are sent, so the events cannot be read back: they are built again from what is stored, by the code that posts.
-/// A receiver keeps one copy of a document (by its number) and takes a bank account only if newer, so sending what it already holds changes nothing.
+/// A receiver keeps one copy of a document (by its number) and takes an account or a bank account only if newer, so sending what it already holds changes nothing.
 /// </summary>
 public sealed record ReplayCommand(string Company, IReadOnlyList<string>? Events) : ICommand<Result<ReplayResultDto>>;
 
 public sealed class ReplayHandler(
     CompanyDirectory companies,
-    IReadRepository<BankAccount> banks, IReadRepository<SalesDocument> sales, IReadRepository<PurchaseDocument> purchases,
+    IReadRepository<Account> chart, IReadRepository<BankAccount> banks, IReadRepository<SalesDocument> sales, IReadRepository<PurchaseDocument> purchases,
     IReadRepository<TreasuryDocument> treasury, IReadRepository<JournalEntry> entries,
     IRepository<BankAccount> saver, IIntegrationEvents events)
     : ICommandHandler<ReplayCommand, Result<ReplayResultDto>>
@@ -79,6 +81,7 @@ public sealed class ReplayHandler(
         {
             var count = kind switch
             {
+                ReplayKinds.Accounts => await AccountsAsync(company, ct),
                 ReplayKinds.BankAccounts => await BankAccountsAsync(company, ct),
                 ReplayKinds.Sales => await PagesAsync(sales, (id, take) => new PostedSalesAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Sales(events, d, replayed: true), ct),
                 ReplayKinds.Purchases => await PagesAsync(purchases, (id, take) => new PostedPurchasesAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Purchase(events, d), ct),
@@ -88,6 +91,14 @@ public sealed class ReplayHandler(
             sent.Add(new ReplayCount(kind, count));
         }
         return new ReplayResultDto(company, sent, [.. ReplayKinds.All.Where(k => !wanted.Contains(k))]);
+    }
+
+    private async Task<int> AccountsAsync(string company, CancellationToken ct)
+    {
+        var all = await chart.ListAsync(new ChartSpec(company), ct);
+        foreach (var account in all) AccountEvents.Publish(events, account);
+        if (all.Count > 0) await saver.SaveChangesAsync(ct); // the save writes the outbox rows
+        return all.Count;
     }
 
     private async Task<int> BankAccountsAsync(string company, CancellationToken ct)
