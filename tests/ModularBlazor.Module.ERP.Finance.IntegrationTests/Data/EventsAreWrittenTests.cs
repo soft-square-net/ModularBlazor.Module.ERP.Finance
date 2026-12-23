@@ -8,9 +8,11 @@ using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PostingAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
 using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
+using ModularBlazor.Module.ERP.Finance.UseCases.Banking;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Periods;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
@@ -66,6 +68,29 @@ public sealed class EventsAreWrittenTests(PostgreSqlDatabase database) : IClassF
             .Handle(new UpdateAccountCommand("HQ", "1101", created.Version, "Cash box", null, null, false, true), Ct);
 
         (await WrittenAsync(context)).Count(t => t == FinanceEvents.AccountChanged).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task BankAccountChangesWriteTheirEventsToTheOutbox()
+    {
+        await using var context = database.For("outbox-banks");
+        context.Add(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1));
+        context.Add(Account.Create("HQ", "1101", "Bank", null, AccountType.Asset, false));
+        context.Add(Account.Create("HQ", "1102", "Bank 2", null, AccountType.Asset, false));
+        await context.SaveChangesAsync(Ct);
+        var events = RealEvents(context);
+        var banks = new EfRepository<BankAccount>(context);
+        var companies = new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies());
+
+        var created = (await new CreateBankAccountHandler(banks, banks, new EfRepository<Account>(context), companies, events)
+            .Handle(new CreateBankAccountCommand("HQ", "CIB", "CIB", null, BankAccountKind.Bank, "1101", "EG1"), Ct)).Value;
+        context.ChangeTracker.Clear(); // each handler is its own request
+        (await WrittenAsync(context)).Count(t => t == FinanceEvents.BankAccountChanged).ShouldBe(1);
+
+        await new UpdateBankAccountHandler(banks, banks, new EfRepository<Account>(context), new EfRepository<TreasuryDocument>(context), events)
+            .Handle(new UpdateBankAccountCommand("HQ", "CIB", created.Version, "CIB main", null, BankAccountKind.Bank, "1102", "EG1", false), Ct);
+
+        (await WrittenAsync(context)).Count(t => t == FinanceEvents.BankAccountChanged).ShouldBe(2);
     }
 
     [Fact]

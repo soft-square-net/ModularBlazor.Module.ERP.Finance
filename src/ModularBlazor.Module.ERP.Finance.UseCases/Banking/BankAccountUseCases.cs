@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
@@ -20,6 +21,14 @@ public sealed class ListBankAccountsHandler(IReadRepository<BankAccount> banks) 
             [.. (await banks.ListAsync(new BankAccountsSpec(query.Company.ToUpperInvariant()), ct)).Select(BankAccountDto.From)]);
 }
 
+internal static class BankAccountEvents
+{
+    public static void Publish(IIntegrationEvents events, BankAccount b) => events.Publish(
+        FinanceEvents.BankAccountChanged,
+        new BankAccountChanged(b.CompanyCode, b.Code, b.NameEn, b.NameAr, b.AccountCode, b.IsActive, b.Version),
+        $"bank-account:{b.CompanyCode}:{b.Code}");
+}
+
 /// <summary>What a bank account's ledger account must be: an active asset that takes entries and is not a control account.</summary>
 internal static class BankLedger
 {
@@ -40,7 +49,8 @@ public sealed record CreateBankAccountCommand(
     : ICommand<Result<BankAccountDto>>;
 
 public sealed class CreateBankAccountHandler(
-    IRepository<BankAccount> banks, IReadRepository<BankAccount> bankList, IReadRepository<Account> accounts, CompanyDirectory companies)
+    IRepository<BankAccount> banks, IReadRepository<BankAccount> bankList, IReadRepository<Account> accounts, CompanyDirectory companies,
+    IIntegrationEvents events)
     : ICommandHandler<CreateBankAccountCommand, Result<BankAccountDto>>
 {
     public async ValueTask<Result<BankAccountDto>> Handle(CreateBankAccountCommand command, CancellationToken ct)
@@ -55,6 +65,7 @@ public sealed class CreateBankAccountHandler(
         if (await BankLedger.CheckAsync(accounts, bankList, company, bank.AccountCode, null, ct) is { } wrong)
             return Result<BankAccountDto>.Invalid(new ValidationError("accountCode", wrong));
 
+        BankAccountEvents.Publish(events, bank); // before the save: the repository saves, and the outbox row is written by that save
         await banks.AddAsync(bank, ct);
         return BankAccountDto.From(bank);
     }
@@ -64,7 +75,8 @@ public sealed record UpdateBankAccountCommand(
     string Company, string Code, int Version, string? NameEn, string? NameAr, BankAccountKind Kind, string AccountCode, string? AccountNumber, bool IsActive)
     : ICommand<Result<BankAccountDto>>;
 
-public sealed class UpdateBankAccountHandler(IRepository<BankAccount> banks, IReadRepository<BankAccount> bankList, IReadRepository<Account> accounts, IReadRepository<Core.TreasuryAggregate.TreasuryDocument> documents)
+public sealed class UpdateBankAccountHandler(IRepository<BankAccount> banks, IReadRepository<BankAccount> bankList, IReadRepository<Account> accounts, IReadRepository<Core.TreasuryAggregate.TreasuryDocument> documents,
+    IIntegrationEvents events)
     : ICommandHandler<UpdateBankAccountCommand, Result<BankAccountDto>>
 {
     public async ValueTask<Result<BankAccountDto>> Handle(UpdateBankAccountCommand command, CancellationToken ct)
@@ -82,6 +94,7 @@ public sealed class UpdateBankAccountHandler(IRepository<BankAccount> banks, IRe
             return Result<BankAccountDto>.Invalid(new ValidationError("accountCode", wrong));
 
         bank.Update(command.NameEn, command.NameAr, command.Kind, newAccount, command.AccountNumber, command.IsActive);
+        BankAccountEvents.Publish(events, bank); // before the save, see CreateBankAccountHandler
         await banks.UpdateAsync(bank, ct);
         return BankAccountDto.From(bank);
     }

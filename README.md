@@ -279,7 +279,8 @@ with what was received) and counts what posted bills claimed.
   (for example `withholding-wht5`).
 - Permissions `erp-finance.bank.read|write`, `erp-finance.treasury.read|write|approve|post`; posting publishes
   `erp-finance.treasury-posted.v1` (company, kind, number, party, bank account, amount, withholding, advance, entry
-  number and what it settled).
+  number and what it settled). Making or changing a bank account publishes `erp-finance.bank-account-changed.v1`
+  (company, code, names, ledger account, active, version; bank accounts cannot be deleted, so there is no removed flag).
 - Not here yet: undoing a posted receipt or payment (a refund or a returned cheque), bank reconciliation, and allocating
   an advance to a later invoice.
 

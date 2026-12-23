@@ -7,6 +7,9 @@ public static class FinanceEvents
 {
     public const string AccountChanged = "erp-finance.account-changed.v1";
 
+    /// <summary>A bank account or cash box was made or changed: which ledger account holds its balance (bank accounts cannot be deleted).</summary>
+    public const string BankAccountChanged = "erp-finance.bank-account-changed.v1";
+
     /// <summary>A period was made or its status changed.</summary>
     public const string PeriodChanged = "erp-finance.period-changed.v1";
 
@@ -55,6 +58,10 @@ public static class FinanceEvents
 public sealed record AccountChanged(
     string CompanyCode, string Code, string NameEn, string NameAr, string Type, string? ParentCode, bool IsGroup,
     bool IsActive, bool Removed, int Version);
+
+/// <param name="LedgerAccount">The ledger account that holds the balance.</param>
+public sealed record BankAccountChanged(
+    string CompanyCode, string Code, string NameEn, string NameAr, string LedgerAccount, bool IsActive, int Version);
 
 public sealed record PeriodChanged(string CompanyCode, string Year, int Number, DateOnly StartDate, DateOnly EndDate, string Status);
 

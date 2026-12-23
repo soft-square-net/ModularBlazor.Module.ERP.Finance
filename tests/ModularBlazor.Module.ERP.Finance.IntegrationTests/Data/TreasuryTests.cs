@@ -106,9 +106,9 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
         public ApproveTreasuryHandler Approve => new(new EfRepository<TreasuryDocument>(context), Booking, Access, TimeProvider.System);
         public PostTreasuryHandler Post => new(new EfRepository<TreasuryDocument>(context), new EfRepository<JournalEntry>(context), Booking, Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
-        public CreateBankAccountHandler CreateBank => new(new EfRepository<BankAccount>(context), new EfRepository<BankAccount>(context), new EfRepository<Account>(context), Companies);
+        public CreateBankAccountHandler CreateBank => new(new EfRepository<BankAccount>(context), new EfRepository<BankAccount>(context), new EfRepository<Account>(context), Companies, _events);
         public UpdateBankAccountHandler UpdateBank => new(new EfRepository<BankAccount>(context), new EfRepository<BankAccount>(context), new EfRepository<Account>(context),
-            new EfRepository<TreasuryDocument>(context));
+            new EfRepository<TreasuryDocument>(context), _events);
     }
 
     private static string Why<T>(Result<T> result) => string.Join(' ', result.Errors.Concat(result.ValidationErrors.Select(v => v.ErrorMessage)));
