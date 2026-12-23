@@ -35,6 +35,9 @@ public static class FinancePermissions
     public const string ReconciliationRead = "erp-finance.reconciliation.read";
     public const string ReconciliationWrite = "erp-finance.reconciliation.write";
 
+    /// <summary>Send a company's posted documents, journal entries and bank accounts again as events, for a module that joined later or lost its copy.</summary>
+    public const string Replay = "erp-finance.replay";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(AccountsRead, "View the chart of accounts"),
@@ -62,6 +65,7 @@ public static class FinancePermissions
         new(TreasuryApprove, "Approve receipts and payments (a payment never by its writer)") { BlockedWhileActing = true },
         new(TreasuryPost, "Post receipts and payments") { BlockedWhileActing = true },
         new(ReconciliationRead, "View bank statements and their matches"),
-        new(ReconciliationWrite, "Import bank statements, match their lines and draft entries from them")
+        new(ReconciliationWrite, "Import bank statements, match their lines and draft entries from them"),
+        new(Replay, "Send posted documents, entries and bank accounts again to the modules that read them") { BlockedWhileActing = true }
     ];
 }

@@ -231,11 +231,7 @@ public sealed class PostTreasuryHandler(
             if (refusal is not null) return refusal.ToResult<TreasuryDto>();
 
             document.Post(number, entry!.Number!, access.UserId, clock.GetUtcNow());
-            events.Publish(FinanceEvents.TreasuryPosted,
-                new TreasuryPosted(document.CompanyCode, document.Kind == TreasuryKind.Receipt ? "receipt" : "payment", number, document.Date, document.PartyCode,
-                    document.BankAccountCode, document.Currency, document.Amount, document.WithholdingAmount, document.Advance, entry.Number!,
-                    [.. document.Allocations.Select(a => new AllocationDto(a.DocumentId, a.DocumentNumber, a.Amount))]),
-                $"treasury:{document.CompanyCode}:{number}");
+            PostedEvents.Treasury(events, document);
             await entries.AddAsync(entry, token); // one SaveChanges: the entry and the document's new state
             return TreasuryDto.From(document);
         }, ct);

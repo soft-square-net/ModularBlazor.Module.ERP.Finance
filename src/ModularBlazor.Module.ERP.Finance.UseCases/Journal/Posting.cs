@@ -63,10 +63,7 @@ public sealed class Poster(
             return new Refusal("period-soft-closed", $"Period {period.Number} of {period.Year} is soft closed: only those who close periods post into it.", ResultStatus.Forbidden);
 
         entry.Post(await numbers.NextAsync(entry.CompanyCode, DocumentTypes.Journal, entry.Date, ct), by ?? access.UserId, clock.GetUtcNow());
-        events.Publish(FinanceEvents.JournalPosted,
-            new JournalPosted(entry.CompanyCode, entry.Number!, entry.Date, entry.Currency, entry.ReversesNumber,
-                [.. entry.Lines.OrderBy(l => l.LineNumber).Select(l => new JournalPostedLine(l.AccountCode, l.Debit, l.Credit))]),
-            $"journal:{entry.CompanyCode}:{entry.Number}");
+        PostedEvents.Journal(events, entry);
         return null;
     }
 }

@@ -228,14 +228,7 @@ public sealed class PostSalesHandler(
 
             document.Post(number, entry!.Number!, access.UserId, clock.GetUtcNow());
             InvoiceMatching.Invoice(events, document, number, orders);
-            events.Publish(FinanceEvents.SalesPosted,
-                new SalesPosted(document.CompanyCode, document.Kind == SalesKind.Invoice ? "invoice" : "credit-note", number, document.Date,
-                    document.DueDate, document.PartyCode, document.Currency, document.NetTotal, document.TaxTotal, document.GrossTotal,
-                    entry.Number!, document.OriginalNumber,
-                    [.. document.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesPostedLine(l.LineNumber, l.ItemCode, l.Description, l.Quantity, l.UnitPrice,
-                        l.DiscountPercent, l.TaxCode, l.TaxRate, l.Net, l.Tax))],
-                    document.PartyNameEn, document.PartyNameAr, document.PartyTaxNumber, document.PostedAt),
-                $"sales:{document.CompanyCode}:{number}");
+            PostedEvents.Sales(events, document);
             await entries.AddAsync(entry, token); // one SaveChanges: the entry and the document's new state
             return SalesDto.From(document);
         }, ct);

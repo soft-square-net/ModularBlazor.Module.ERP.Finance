@@ -241,11 +241,7 @@ public sealed class PostPurchaseHandler(
 
             document.Post(number, entry!.Number!, access.UserId, clock.GetUtcNow());
             BillMatching.Bill(events, document, number, orders);
-            events.Publish(FinanceEvents.PurchasePosted,
-                new PurchasePosted(document.CompanyCode, document.Kind == PurchaseKind.Bill ? "bill" : "debit-note", number, document.SupplierNumber, document.Date,
-                    document.DueDate, document.PartyCode, document.Currency, document.NetTotal, document.TaxTotal, document.GrossTotal,
-                    entry.Number!, document.OriginalNumber),
-                $"purchase:{document.CompanyCode}:{number}");
+            PostedEvents.Purchase(events, document);
             await entries.AddAsync(entry, token); // one SaveChanges: the entry and the document's new state
             return PurchaseDto.From(document);
         }, ct);

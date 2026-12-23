@@ -348,6 +348,25 @@ with what was received) and counts what posted bills claimed.
 - Limits: cost centres are not carried onto the closing entry; the screens are plain tables; amounts are in the company's
   currency.
 
+## Replay (for a module that joined later)
+
+A module that starts reading Finance's events (Reporting, say) only hears what is posted after it started. The platform deletes sent outbox rows after
+seven days, so the past cannot be read back; an admin has Finance **send its current state again**.
+
+- `POST /api/erp-finance/replay/{company}?events=` with the permission `erp-finance.replay` (not held while acting as another user). Nothing else
+  changes: no document, entry or number is touched, and the call returns how many events of each kind were sent.
+- `events` is a comma separated list of `bank-account-changed`, `sales-posted`, `purchase-posted`, `treasury-posted`, `journal-posted` (the full type
+  `erp-finance.journal-posted.v1` is accepted too). Naming nothing sends **all but `sales-posted`**: EInvoicing reads that event and queues a posted
+  invoice it has not seen for the tax authority, so sending invoices again is a choice made by name. Every replayed `sales-posted` carries
+  `replayed: true`; a receiver that acts on a new invoice must not act on a replayed one (EInvoicing does not look at the flag yet).
+- What is sent is built from what is stored, by the same code that posts (`PostedEvents`): every **posted** invoice, credit note, bill, debit note,
+  receipt, payment and journal entry of that company (drafts and approved-but-unposted documents are not sent), and every bank account. A document is
+  frozen once posted, so the event is the one that was sent then. Documents go 200 at a time, each page saved on its own, in the order they were made.
+- Sending twice is harmless to the receivers we know: Reporting keeps one copy of an invoice, bill, receipt or payment by its number, adds a journal
+  entry's lines to the running totals once per entry number, and takes a bank account only when its version is newer. A receiver that does not do this
+  would see every document twice.
+- A replay of a big company writes one outbox row per document in one request; run it when the platform is quiet.
+
 ## Printed documents
 
 - **Invoice and credit note**: a posted one has a Print button on the Customer invoices screen

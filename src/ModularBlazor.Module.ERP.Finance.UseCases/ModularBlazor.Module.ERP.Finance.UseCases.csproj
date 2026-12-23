@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ModularBlazor.Module.ERP.Finance.UnitTests" />
+    <InternalsVisibleTo Include="ModularBlazor.Module.ERP.Finance.IntegrationTests" />
   </ItemGroup>
 
 </Project>

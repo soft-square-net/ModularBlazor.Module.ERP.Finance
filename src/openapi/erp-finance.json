@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance",
     "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "servers": [
     {
@@ -4025,6 +4025,43 @@
         }
       }
     },
+    "/api/erp-finance/replay/{company}": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_Replay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "events",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/posting-requests/{company}": {
       "get": {
         "tags": [
@@ -6260,6 +6297,47 @@
           },
           "supplierNumber": {
             "type": "string"
+          }
+        }
+      },
+      "ReplayCount": {
+        "required": [
+          "event",
+          "sent"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReplayResultDto": {
+        "required": [
+          "company",
+          "sent",
+          "notSent"
+        ],
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplayCount"
+            }
+          },
+          "notSent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
