@@ -1375,6 +1375,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Postgr
                                 .HasPrecision(19, 6)
                                 .HasColumnType("numeric(19,6)");
 
+                            b1.Property<string>("ProjectCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.Property<int>("PurchaseDocumentId")
                                 .HasColumnType("integer");
 

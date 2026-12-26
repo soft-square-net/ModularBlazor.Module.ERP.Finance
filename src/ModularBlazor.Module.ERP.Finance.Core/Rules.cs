@@ -7,6 +7,16 @@ public static class Rules
     public const int CompanyCodeMaxLength = 20;
     public const int AccountCodeMaxLength = 20;
     public const int PartyCodeMaxLength = 20;
+    public const int ProjectCodeMaxLength = 20;
+
+    /// <summary>The code of a Projects module project (this module keeps the code only and does not check it): 1 to 20 English letters, digits or hyphens, in capitals.</summary>
+    public static string ProjectCode(string? code)
+    {
+        var text = code?.Trim().ToUpperInvariant() ?? "";
+        return text.Length > 0 && text.Length <= ProjectCodeMaxLength && text.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? text
+            : throw new DomainException($"'{code}' is not a project code: 1 to {ProjectCodeMaxLength} English letters, digits or hyphens.");
+    }
 
     /// <summary>Documents are in the company's currency, kept to 2 decimals; each line is rounded, half away from zero.</summary>
     public const int MoneyDecimals = 2;

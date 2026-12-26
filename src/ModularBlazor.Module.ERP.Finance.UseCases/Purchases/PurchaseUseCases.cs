@@ -13,7 +13,7 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
 public sealed record PurchaseLineDto(
     int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, string? TaxCode, decimal TaxRate,
     string ExpenseAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice,
-    decimal MatchedValue, decimal PriceVariance);
+    decimal MatchedValue, decimal PriceVariance, string? ProjectCode);
 
 public sealed record PurchaseSummaryDto(
     int Id, PurchaseKind Kind, string? Number, PurchaseStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
@@ -31,7 +31,7 @@ public sealed record PurchaseDto(
         d.CreatedBy, d.ApprovedBy, d.PostedBy, d.PostedAt, d.Version,
         [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new PurchaseLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice,
             l.DiscountPercent, l.TaxCode, l.TaxRate, l.ExpenseAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.MatchedValue,
-            l.PriceVariance))]);
+            l.PriceVariance, l.ProjectCode))]);
 
     public static PurchaseSummaryDto Summary(PurchaseDocument d) => new(d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode,
         d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber, d.SupplierNumber);

@@ -53,7 +53,7 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
     private static PurchaseDocument Bill(string number, bool post)
     {
         var d = PurchaseDocument.Create(PurchaseKind.Bill, "HQ", "EGP", new PartySnapshot("S001", "Paper Co", "شركة الورق", "987-654-321"), "SUP-" + number, Day, Day.AddDays(30),
-            null, null, null, null, null, [new PurchaseLineInput("Paper", 3, 33.335m, null, "VAT14", "5101")], Rates, "mona");
+            null, null, null, null, null, [new PurchaseLineInput("Paper", 3, 33.335m, null, "VAT14", "5101", ProjectCode: "web-1")], Rates, "mona");
         if (!post) return d;
         d.Approve("sara", DateTimeOffset.UnixEpoch);
         d.Post(number, "JV-" + number, "sara", DateTimeOffset.UnixEpoch);
@@ -129,7 +129,9 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
         written.Count(m => m.Type == FinanceEvents.SalesPosted).ShouldBe(0);
 
         Data<BankAccountChanged>(written.Single(m => m.Type == FinanceEvents.BankAccountChanged)).Code.ShouldBe("CIB");
-        Data<PurchasePosted>(written.Single(m => m.Type == FinanceEvents.PurchasePosted)).Number.ShouldBe("BILL-2027-000001");
+        var bill = Data<PurchasePosted>(written.Single(m => m.Type == FinanceEvents.PurchasePosted));
+        bill.Number.ShouldBe("BILL-2027-000001");
+        bill.Projects.ShouldBe([new PurchasePostedProject("WEB-1", 100.01m)]);
         Data<TreasuryPosted>(written.Single(m => m.Type == FinanceEvents.TreasuryPosted)).Number.ShouldBe("RCV-2027-000001");
         Data<JournalPosted>(written.Single(m => m.Type == FinanceEvents.JournalPosted)).CompanyCode.ShouldBe("HQ");
     }

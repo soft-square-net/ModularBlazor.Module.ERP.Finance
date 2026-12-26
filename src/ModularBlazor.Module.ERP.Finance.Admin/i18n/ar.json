@@ -197,6 +197,7 @@
   "Draft debit note": "إشعار مدين مسودة",
   "No bills yet.": "لا توجد فواتير موردين بعد.",
   "Expense account": "حساب المصروف",
+  "Project": "المشروع",
   "Leave the due date empty to work it out from the payment term (the supplier's, unless one is typed).": "اترك تاريخ الاستحقاق فارغًا ليُحسب من شروط الدفع (شروط المورد ما لم تكتب غيرها).",
   "Payables control account (suppliers' balances: only bills and debit notes post to it)": "حساب الدائنين الرقابي (أرصدة الموردين: لا يُرحَّل إليه إلا فواتير الموردين والإشعارات المدينة)",
   "Receipts and payments": "الإيصالات والمدفوعات",

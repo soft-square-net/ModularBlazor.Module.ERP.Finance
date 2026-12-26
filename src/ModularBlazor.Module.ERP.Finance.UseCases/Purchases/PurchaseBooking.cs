@@ -101,10 +101,10 @@ public sealed class PurchaseBooking(IReadRepository<PostingRule> rules, IReadRep
         var label = $"{number ?? document.Kind.ToString()} {document.SupplierNumber} {document.PartyCode}";
         var lines = new List<LineInput>();
 
-        static LineInput Line(string account, string description, decimal amount, EntrySide side, string? party)
+        static LineInput Line(string account, string description, decimal amount, EntrySide side, string? party, string? costCentre = null)
         {
             var debit = (side == EntrySide.Debit) == (amount > 0);
-            return new LineInput(account, description, debit ? Math.Abs(amount) : null, debit ? null : Math.Abs(amount), null, party);
+            return new LineInput(account, description, debit ? Math.Abs(amount) : null, debit ? null : Math.Abs(amount), costCentre, party);
         }
 
         lines.Add(Line(payable.AccountCode, label, sign * document.GrossTotal, payable.Side, document.PartyCode));
@@ -116,9 +116,10 @@ public sealed class PurchaseBooking(IReadRepository<PostingRule> rules, IReadRep
             lines.Add(Line(rule.AccountCode, label, sign * tax.Sum(l => l.Tax), rule.Side, null));
         }
 
-        // Expenses are booked where each line says; a bill debits them, a debit note credits them.
-        foreach (var expense in document.Lines.Where(l => l.Net != 0 && !l.IsMatched).GroupBy(l => l.ExpenseAccount).OrderBy(g => g.Key))
-            lines.Add(Line(expense.Key, label, sign * expense.Sum(l => l.Net), EntrySide.Debit, null));
+        // Expenses are booked where each line says; a bill debits them, a debit note credits them. A line that names a project carries it as the cost centre.
+        foreach (var expense in document.Lines.Where(l => l.Net != 0 && !l.IsMatched).GroupBy(l => (l.ExpenseAccount, l.ProjectCode))
+                     .OrderBy(g => g.Key.ExpenseAccount, StringComparer.Ordinal).ThenBy(g => g.Key.ProjectCode, StringComparer.Ordinal))
+            lines.Add(Line(expense.Key.ExpenseAccount, label, sign * expense.Sum(l => l.Net), EntrySide.Debit, null, expense.Key.ProjectCode));
 
         // Matched lines clear goods received not invoiced at the order's price; what the supplier charged above or below goes to the price variance.
         var cleared = document.Lines.Where(l => l.IsMatched).Sum(l => l.MatchedValue);

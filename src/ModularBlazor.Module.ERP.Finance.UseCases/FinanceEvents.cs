@@ -88,7 +88,10 @@ public sealed record SalesPostedLine(
 /// <param name="SupplierNumber">The number on the supplier's own document.</param>
 public sealed record PurchasePosted(
     string CompanyCode, string Kind, string Number, string SupplierNumber, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
-    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber);
+    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber, IReadOnlyList<PurchasePostedProject>? Projects = null);
+
+/// <summary>What the bill's lines that name a project cost that project, before tax. A debit note takes it back, so its amount is negative.</summary>
+public sealed record PurchasePostedProject(string ProjectCode, decimal Net);
 
 /// <param name="Kind">"receipt" or "payment".</param>
 /// <param name="Amount">The money through the bank account.</param>

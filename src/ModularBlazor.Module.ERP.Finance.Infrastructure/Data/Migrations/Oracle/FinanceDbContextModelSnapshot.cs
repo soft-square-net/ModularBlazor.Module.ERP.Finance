@@ -1387,6 +1387,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                                 .HasPrecision(19, 6)
                                 .HasColumnType("DECIMAL(19,6)");
 
+                            b1.Property<string>("ProjectCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("NVARCHAR2(20)");
+
                             b1.Property<int>("PurchaseDocumentId")
                                 .HasColumnType("NUMBER(10)");
 

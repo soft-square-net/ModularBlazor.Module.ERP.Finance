@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance",
     "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "servers": [
     {
@@ -6044,7 +6044,8 @@
           "orderLine",
           "orderUnitPrice",
           "matchedValue",
-          "priceVariance"
+          "priceVariance",
+          "projectCode"
         ],
         "type": "object",
         "properties": {
@@ -6119,6 +6120,12 @@
           "priceVariance": {
             "type": "number",
             "format": "double"
+          },
+          "projectCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6191,6 +6198,12 @@
               "number"
             ],
             "format": "double"
+          },
+          "projectCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

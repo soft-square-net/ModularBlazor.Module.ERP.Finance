@@ -7,7 +7,7 @@ namespace ModularBlazor.Module.ERP.Finance.Web;
 
 public sealed class FinanceModule : IRuntimeModule
 {
-    public ModuleManifest Manifest { get; } = new("erp-finance", "Finance", "0.2.0", "erp-finance")
+    public ModuleManifest Manifest { get; } = new("erp-finance", "Finance", "0.3.0", "erp-finance")
     {
         Description = "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
         DefaultSettings = new Dictionary<string, string?> { ["Finance:ApiBaseUrl"] = "" },

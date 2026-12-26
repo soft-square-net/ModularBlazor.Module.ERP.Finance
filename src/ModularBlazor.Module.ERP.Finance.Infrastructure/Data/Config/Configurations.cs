@@ -246,6 +246,7 @@ public sealed class PurchaseDocumentConfiguration : IEntityTypeConfiguration<Pur
             line.Property(l => l.TaxCode).HasMaxLength(Rules.PartyCodeMaxLength);
             line.Property(l => l.TaxRate).HasPrecision(7, 4);
             line.Property(l => l.ExpenseAccount).HasMaxLength(Rules.AccountCodeMaxLength);
+            line.Property(l => l.ProjectCode).HasMaxLength(Rules.ProjectCodeMaxLength);
             line.Property(l => l.Net).HasPrecision(19, 4);
             line.Property(l => l.Tax).HasPrecision(19, 4);
             line.Property(l => l.Total).HasPrecision(19, 4);

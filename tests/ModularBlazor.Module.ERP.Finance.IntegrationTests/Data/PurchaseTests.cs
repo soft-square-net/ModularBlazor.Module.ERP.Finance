@@ -129,6 +129,20 @@ public sealed partial class PurchaseTests(PostgreSqlDatabase database) : IClassF
     }
 
     [Fact]
+    public async Task ALineThatNamesAProjectIsBookedWithItAsCostCentreAndTheEventCarriesTheCostPerProject()
+    {
+        await SeedAsync("project");
+        var line = new PurchaseLineInput("Hosting", 1, 100m, null, null, "5101", ProjectCode: "web-1");
+
+        var posted = await IssueAsync("project", lines: [line, Item(1, 40m, tax: null), line with { UnitPrice = 25m }]);
+
+        var entry = await EntryAsync("project", posted.EntryNumber!);
+        entry.Lines.Where(l => l.AccountCode == "5101").Select(l => (l.Debit, l.CostCentre)).OrderBy(x => x.Debit).ToArray().ShouldBe([(40m, (string?)null), (125m, "WEB-1")]);
+        posted.Lines.Select(l => l.ProjectCode).ToArray().ShouldBe(["WEB-1", null, "WEB-1"]);
+        entry.Lines.Sum(l => l.Debit).ShouldBe(entry.Lines.Sum(l => l.Credit));
+    }
+
+    [Fact]
     public async Task AnApproverIsNeverTheWriter()
     {
         await SeedAsync("approver");

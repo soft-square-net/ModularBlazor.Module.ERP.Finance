@@ -23,15 +23,16 @@ public enum PurchaseStatus
 /// <param name="OrderPrice">The order's price, set by the server from its copy of the order; whatever is sent is replaced.</param>
 public sealed record PurchaseLineInput(
     string? Description, decimal? Quantity, decimal? UnitPrice, decimal? DiscountPercent, string? TaxCode, string? ExpenseAccount,
-    string? Order = null, int? OrderLine = null, decimal? OrderPrice = null);
+    string? Order = null, int? OrderLine = null, decimal? OrderPrice = null, string? ProjectCode = null);
 
 public sealed class PurchaseLine
 {
     private PurchaseLine() { } // EF Core
 
     internal PurchaseLine(int number, string description, decimal quantity, decimal unitPrice, decimal discount, string? taxCode,
-        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null)
+        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null, string? projectCode = null)
     {
+        ProjectCode = projectCode;
         (LineNumber, Description, Quantity, UnitPrice, DiscountPercent, TaxCode, TaxRate, ExpenseAccount) =
             (number, description, quantity, unitPrice, discount, taxCode, taxRate, revenueAccount);
         (OrderNumber, OrderLine, OrderUnitPrice) = (order, orderLine, orderPrice);
@@ -52,6 +53,9 @@ public sealed class PurchaseLine
     public decimal TaxRate { get; private set; }
 
     public string ExpenseAccount { get; private set; } = "";
+
+    /// <summary>The project this cost belongs to: its code in the Projects module, which is not checked here. It becomes the cost centre of the expense line. Null: none.</summary>
+    public string? ProjectCode { get; private set; }
     public decimal Net { get; private set; }
     public decimal Tax { get; private set; }
     public decimal Total { get; private set; }
@@ -251,6 +255,12 @@ public sealed class PurchaseDocument : AggregateRoot<int>, ITenantOwned
         int? orderLine = null;
         decimal? orderPrice = null;
         string account;
+        string? project = null;
+        if (!string.IsNullOrWhiteSpace(line.ProjectCode))
+        {
+            if (!string.IsNullOrWhiteSpace(line.Order)) throw Wrong("a line matched to an order takes no project.");
+            project = Rules.ProjectCode(line.ProjectCode);
+        }
         if (!string.IsNullOrWhiteSpace(line.Order))
         {
             if (kind != PurchaseKind.Bill) throw Wrong("only a bill is matched to an order.");
@@ -273,7 +283,7 @@ public sealed class PurchaseDocument : AggregateRoot<int>, ITenantOwned
             if (!rates.TryGetValue(taxCode, out rate)) throw Wrong($"there is no tax code {taxCode}.");
         }
 
-        return new PurchaseLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice);
+        return new PurchaseLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice, project);
     }
 }
 

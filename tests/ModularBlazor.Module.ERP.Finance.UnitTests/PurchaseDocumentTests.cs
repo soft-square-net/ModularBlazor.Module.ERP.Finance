@@ -17,6 +17,19 @@ public sealed class PurchaseDocumentTests
         PurchaseDocument.Create(PurchaseKind.Bill, "HQ", "EGP", Supplier, supplierNumber, Day, Day.AddDays(30), null, null, null, null, null, [Line(3, 33.335m)], Rates, "mona");
 
     [Fact]
+    public void ALineKeepsItsProjectCodeInCapitalsAndAMatchedLineTakesNone()
+    {
+        var document = PurchaseDocument.Create(PurchaseKind.Bill, "HQ", "EGP", Supplier, "SUP-1", Day, Day, null, null, null, null, null,
+            [new PurchaseLineInput("Paper", 1, 10m, null, null, "5101", ProjectCode: " web-1 "), Line(1, 5m)], Rates, "mona");
+
+        document.Lines.Select(l => l.ProjectCode).ToArray().ShouldBe(["WEB-1", null]);
+        Should.Throw<DomainException>(() => PurchaseDocument.Create(PurchaseKind.Bill, "HQ", "EGP", Supplier, "SUP-1", Day, Day, null, null, null, null, null,
+            [new PurchaseLineInput("Paper", 1, 10m, null, null, "5101", ProjectCode: "bad code!")], Rates, "mona")).Message.ShouldContain("not a project code");
+        Should.Throw<DomainException>(() => PurchaseDocument.Create(PurchaseKind.Bill, "HQ", "EGP", Supplier, "SUP-1", Day, Day, null, null, null, null, null,
+            [new PurchaseLineInput("Pen", 1, 5m, null, null, null, "PO-1", 1, 5m, "WEB-1")], Rates, "mona")).Message.ShouldContain("takes no project");
+    }
+
+    [Fact]
     public void ALineIsRoundedLikeAnInvoiceLine()
     {
         var document = Bill();

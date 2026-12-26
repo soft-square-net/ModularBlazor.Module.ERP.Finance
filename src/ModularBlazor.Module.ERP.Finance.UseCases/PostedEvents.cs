@@ -25,7 +25,9 @@ internal static class PostedEvents
     public static void Purchase(IIntegrationEvents events, PurchaseDocument d) => events.Publish(FinanceEvents.PurchasePosted,
         new PurchasePosted(d.CompanyCode, d.Kind == PurchaseKind.Bill ? "bill" : "debit-note", d.Number!, d.SupplierNumber, d.Date,
             d.DueDate, d.PartyCode, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal,
-            d.EntryNumber!, d.OriginalNumber),
+            d.EntryNumber!, d.OriginalNumber,
+            [.. d.Lines.Where(l => l.ProjectCode is not null).GroupBy(l => l.ProjectCode!).OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => new PurchasePostedProject(g.Key, (d.Kind == PurchaseKind.Bill ? 1m : -1m) * g.Sum(l => l.Net))).Where(p => p.Net != 0)]),
         $"purchase:{d.CompanyCode}:{d.Number}");
 
     public static void Treasury(IIntegrationEvents events, TreasuryDocument d) => events.Publish(FinanceEvents.TreasuryPosted,

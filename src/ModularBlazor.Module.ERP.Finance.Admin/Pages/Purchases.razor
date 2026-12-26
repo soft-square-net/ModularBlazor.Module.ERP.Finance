@@ -274,6 +274,7 @@
     new() { Key = "discount", Title = L["Discount %"], Role = DocumentColumnRole.Discount },
     new() { Key = "tax", Title = L["Tax"], Role = DocumentColumnRole.Tax, List = "tax" },
     new() { Key = "account", Title = L["Expense account"], Type = DocumentColumnType.Code, List = "expense", ShowName = true },
+    new() { Key = "project", Title = L["Project"], Type = DocumentColumnType.Text },
     new() { Key = "order", Title = L["Order"], Type = DocumentColumnType.Text },
     new() { Key = "orderLine", Title = L["Order line"], Type = DocumentColumnType.Number, Decimals = 0 },
     new() { Key = "net", Title = L["Net"], Type = DocumentColumnType.Total, Of = DocumentTotalOf.Net },
@@ -420,6 +421,7 @@
       .With("discount", l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture))
       .With("tax", l.TaxCode)
       .With("account", l.ExpenseAccount)
+      .With("project", l.ProjectCode)
       .With("order", l.OrderNumber)
       .With("orderLine", l.OrderLine?.ToString(CultureInfo.InvariantCulture));
 
@@ -435,6 +437,7 @@
       ExpenseAccount = r.Text("account").Length == 0 && r.Text("order").Length == 0
         ? throw new InvalidOperationException("Choose an expense account for each line that is not matched to an order.")
         : r.Text("account"),
+      ProjectCode = r.Text("project").Length == 0 ? null : r.Text("project"),
       Order = r.Text("order").Length == 0 ? null : r.Text("order"),
       OrderLine = int.TryParse(r.Text("orderLine"), NumberStyles.None, CultureInfo.InvariantCulture, out var orderLine) ? orderLine : null
     })
