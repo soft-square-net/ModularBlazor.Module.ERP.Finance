@@ -136,7 +136,7 @@ public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, Sal
 
 public sealed record DeleteSalesCommand(string Company, int Id, int Version) : ICommand<Result>;
 
-public sealed class DeleteSalesHandler(IRepository<SalesDocument> documents) : ICommandHandler<DeleteSalesCommand, Result>
+public sealed class DeleteSalesHandler(IRepository<SalesDocument> documents, IIntegrationEvents events) : ICommandHandler<DeleteSalesCommand, Result>
 {
     public async ValueTask<Result> Handle(DeleteSalesCommand command, CancellationToken ct)
     {
@@ -145,6 +145,8 @@ public sealed class DeleteSalesHandler(IRepository<SalesDocument> documents) : I
         if (document.Version != command.Version) return Result.Conflict(Stale.Message("The document"));
         if (document.Status != SalesStatus.Draft) return Result.Conflict($"{document.Number ?? "The document"} is not a draft and stays; correct it with a credit note.");
 
+        if (document.Reference is { } reference)
+            events.Publish(FinanceEvents.SalesDraftRemoved, new SalesDraftRemoved(document.CompanyCode, reference), $"sales-draft:{document.CompanyCode}:{document.Id}");
         await documents.DeleteAsync(document, ct);
         return Result.Success();
     }

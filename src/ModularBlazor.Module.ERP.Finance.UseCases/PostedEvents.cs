@@ -19,7 +19,7 @@ internal static class PostedEvents
             d.EntryNumber!, d.OriginalNumber,
             [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesPostedLine(l.LineNumber, l.ItemCode, l.Description, l.Quantity, l.UnitPrice,
                 l.DiscountPercent, l.TaxCode, l.TaxRate, l.Net, l.Tax))],
-            d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.PostedAt, replayed ? true : null),
+            d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.PostedAt, replayed ? true : null, d.Reference),
         $"sales:{d.CompanyCode}:{d.Number}");
 
     public static void Purchase(IIntegrationEvents events, PurchaseDocument d) => events.Publish(FinanceEvents.PurchasePosted,

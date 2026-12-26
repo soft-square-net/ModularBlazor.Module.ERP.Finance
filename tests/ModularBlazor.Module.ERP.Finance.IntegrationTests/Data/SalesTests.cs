@@ -63,6 +63,8 @@ public sealed partial class SalesTests(PostgreSqlDatabase database) : IClassFixt
         public PostSalesHandler Post => new(new EfRepository<SalesDocument>(context), new EfRepository<JournalEntry>(context), Booking, Matching, Poster,
             new DocumentNumbers(context), new Transactions(context), _events, Access, TimeProvider.System);
 
+        public DeleteSalesHandler Delete => new(new EfRepository<SalesDocument>(context), _events);
+
         public PostEntryHandler PostEntry => new(new EfRepository<JournalEntry>(context), Poster, new Transactions(context), new EfRepository<FiscalYear>(context));
 
         public ReverseEntryHandler ReverseEntry => new(new EfRepository<JournalEntry>(context), Poster, new Transactions(context), Access);

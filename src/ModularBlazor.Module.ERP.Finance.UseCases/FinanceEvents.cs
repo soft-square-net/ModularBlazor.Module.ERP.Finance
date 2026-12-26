@@ -25,6 +25,9 @@ public static class FinanceEvents
     /// <summary>A supplier bill or debit note was posted.</summary>
     public const string PurchasePosted = "erp-finance.purchase-posted.v1";
 
+    /// <summary>A draft sales document that had a reference was deleted (its maker, a module that asked for it through the API, frees what it billed).</summary>
+    public const string SalesDraftRemoved = "erp-finance.sales-draft-removed.v1";
+
     /// <summary>A posted bill billed received goods of Purchasing orders.</summary>
     public const string OrderBilled = "erp-finance.order-billed.v1";
 
@@ -77,7 +80,10 @@ public sealed record SalesPosted(
     string CompanyCode, string Kind, string Number, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
     decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber,
     IReadOnlyList<SalesPostedLine>? Lines = null, string? PartyNameEn = null, string? PartyNameAr = null, string? PartyTaxNumber = null,
-    DateTimeOffset? PostedAt = null, bool? Replayed = null);
+    DateTimeOffset? PostedAt = null, bool? Replayed = null, string? Reference = null);
+
+/// <summary><c>erp-finance.sales-draft-removed.v1</c>: a draft invoice or credit note with a reference was deleted.</summary>
+public sealed record SalesDraftRemoved(string CompanyCode, string Reference);
 
 /// <summary>A line of a posted sales document. <c>ItemCode</c> is MasterData's item, null for a line that names none.</summary>
 public sealed record SalesPostedLine(

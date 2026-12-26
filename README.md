@@ -232,6 +232,7 @@ The mirror of customer invoices, for what the company buys: draft, **approved**,
   Payables (with the supplier on the line); a debit note swaps debit and credit. The posting rules are of the document
   type `purchase-bill`: the role `payable` and `tax-<code>`. Mark the payables account (a liability) as the **payables
   control account** in the chart; as with receivables, only documents post to it.
+- **Reference on the events** (Projects P4, 0.4.0): `erp-finance.sales-posted.v1` gains an optional `Reference` (the document's reference; a module that asked for an invoice through the API finds its own by it, for the invoice and for a credit note of it), and deleting a draft that has a reference publishes `erp-finance.sales-draft-removed.v1` (company and reference).
 - **A project on a line** (Projects P3, 0.3.0): a bill or debit note line has an optional **project code** (up to 20 letters, digits or hyphens, in capitals; the Projects module's code, not checked here). The expense line is booked **per account and project**, the project as the entry line's **cost centre**. `erp-finance.purchase-posted.v1` gains an optional `Projects` list (project code and net amount, negative in a debit note), also in a replay. A line matched to an order takes no project. Existing documents have none (a new nullable column).
 - Permissions `erp-finance.purchases.read`, `.write`, `.approve`, `.post`; endpoints under `/purchases` as `/sales`
   (with `GET /purchases/lookups/suppliers`); posting publishes `erp-finance.purchase-posted.v1`.
