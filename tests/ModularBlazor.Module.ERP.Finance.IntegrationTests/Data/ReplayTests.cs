@@ -62,7 +62,7 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
 
     private static TreasuryDocument Receipt(string number, bool post)
     {
-        var d = TreasuryDocument.Create(TreasuryKind.Receipt, "HQ", "EGP", Customer, "CIB", Day, 500m, null, [new AllocationInput(5, "INV-1", 120m)], null, null, "mona");
+        var d = TreasuryDocument.Create(TreasuryKind.Receipt, "HQ", "EGP", Customer, "CIB", Day, 500m, new WithholdingInput("WHT5", 5m, 100m), [new AllocationInput(5, "INV-1", 120m)], null, null, "mona");
         if (!post) return d;
         d.Approve("sara", DateTimeOffset.UnixEpoch);
         d.Post(number, "JV-" + number, "sara", DateTimeOffset.UnixEpoch);
@@ -117,7 +117,7 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
 
         result.Company.ShouldBe("HQ");
         result.Sent.Select(s => (s.Event, s.Sent)).ShouldBe(
-            [(ReplayKinds.Accounts, 2), (ReplayKinds.BankAccounts, 1), (ReplayKinds.Purchases, 1), (ReplayKinds.Treasury, 1), (ReplayKinds.Journal, 1)]);
+            [(ReplayKinds.Accounts, 2), (ReplayKinds.BankAccounts, 1), (ReplayKinds.Purchases, 1), (ReplayKinds.Treasury, 1), (ReplayKinds.Journal, 1), (ReplayKinds.Tax, 2)]);
         result.NotSent.ShouldBe([ReplayKinds.Sales]);
 
         var written = await WrittenAsync(context, "replay-default", Ct);
@@ -127,6 +127,7 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
         written.Count(m => m.Type == FinanceEvents.TreasuryPosted).ShouldBe(1);
         written.Count(m => m.Type == FinanceEvents.JournalPosted).ShouldBe(1);
         written.Count(m => m.Type == FinanceEvents.SalesPosted).ShouldBe(0);
+        written.Count(m => m.Type == FinanceEvents.TaxPosted).ShouldBe(2);
 
         Data<BankAccountChanged>(written.Single(m => m.Type == FinanceEvents.BankAccountChanged)).Code.ShouldBe("CIB");
         var bill = Data<PurchasePosted>(written.Single(m => m.Type == FinanceEvents.PurchasePosted));
@@ -134,6 +135,14 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
         bill.Projects.ShouldBe([new PurchasePostedProject("WEB-1", 100.01m)]);
         Data<TreasuryPosted>(written.Single(m => m.Type == FinanceEvents.TreasuryPosted)).Number.ShouldBe("RCV-2027-000001");
         Data<JournalPosted>(written.Single(m => m.Type == FinanceEvents.JournalPosted)).CompanyCode.ShouldBe("HQ");
+
+        var tax = written.Where(m => m.Type == FinanceEvents.TaxPosted).Select(Data<TaxPosted>).OrderBy(t => t.Kind).ToList();
+        var taxBill = tax[0];
+        (taxBill.Kind, taxBill.Number, taxBill.PartyTaxNumber, taxBill.Replayed, taxBill.Withholding).ShouldBe(("bill", "BILL-2027-000001", "987-654-321", true, null));
+        taxBill.Lines.ShouldBe([new TaxPostedLine(1, "VAT14", 14m, 100.01m, 14.00m)]);
+        var taxReceipt = tax[1];
+        (taxReceipt.Kind, taxReceipt.Number, taxReceipt.Lines.Count).ShouldBe(("receipt", "RCV-2027-000001", 0));
+        taxReceipt.Withholding.ShouldBe(new TaxPostedWithholding("WHT5", 5m, 100m, 5m));
     }
 
     [Fact]

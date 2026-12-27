@@ -69,6 +69,7 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
     {
         public readonly Caller Access = new(user);
         private readonly NoEvents _events = new();
+        public List<(string Type, object Data)> Published => _events.Published;
         private CompanyDirectory Companies => new(new EfRepository<CompanyCopy>(context), new NoCompanies());
 
         public Poster Poster => new(new EfRepository<Account>(context), new PostingPeriods(context), new DocumentNumbers(context), Access, _events, TimeProvider.System);
@@ -205,6 +206,27 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
         entry.Lines.Single(l => l.AccountCode == "1201").Credit.ShouldBe(50m);
         entry.Lines.Single(l => l.AccountCode == "1201").PartyCode.ShouldBe("C001");
         (await OpenAsync("part", TreasuryKind.Receipt)).Single().Open.ShouldBe(64m);
+    }
+
+    [Fact]
+    public async Task PostingAReceiptWithWithholdingPublishesTheTaxEventAndOneWithoutDoesNot()
+    {
+        await SeedAsync("taxev");
+        var invoice = await InvoiceAsync("taxev", price: 1000m);
+        var draft = await DraftAsync("taxev", TreasuryKind.Receipt, 1090m, null, "WHT5", 1000m, new AllocationLine(invoice.Id, 1140m));
+        var approved = await ApproveAsync("taxev", draft.Value);
+        await using var context = database.For("taxev");
+        var books = new Books(context, "sara");
+
+        var posted = await books.Post.Handle(new PostTreasuryCommand("HQ", approved.Value.Id, approved.Value.Version), Ct);
+
+        posted.IsSuccess.ShouldBeTrue(Why(posted));
+        var tax = (TaxPosted)books.Published.Single(e => e.Type == FinanceEvents.TaxPosted).Data;
+        (tax.Kind, tax.Number, tax.PartyCode, tax.EntryNumber, tax.Lines.Count, tax.Replayed).ShouldBe(("receipt", posted.Value.Number!, "C001", posted.Value.EntryNumber!, 0, (bool?)null));
+        tax.Withholding.ShouldBe(new TaxPostedWithholding("WHT5", 5m, 1000m, 50m));
+
+        var plain = await SettleAsync("taxev", TreasuryKind.Receipt, 10m);
+        plain.WithholdingAmount.ShouldBe(0m);
     }
 
     [Fact]
@@ -384,6 +406,12 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
 
     private sealed class NoEvents : IIntegrationEvents
     {
-        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null) => null!;
+        public List<(string Type, object Data)> Published { get; } = [];
+
+        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null)
+        {
+            Published.Add((type, data));
+            return null!;
+        }
     }
 }

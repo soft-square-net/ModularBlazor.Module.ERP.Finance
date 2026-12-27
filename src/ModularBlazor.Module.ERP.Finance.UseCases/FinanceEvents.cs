@@ -25,6 +25,9 @@ public static class FinanceEvents
     /// <summary>A supplier bill or debit note was posted.</summary>
     public const string PurchasePosted = "erp-finance.purchase-posted.v1";
 
+    /// <summary>The tax of a posted supplier bill or debit note, or the withholding of a posted receipt or payment, by tax code (for the Tax module; <c>purchase-posted</c> and <c>treasury-posted</c> carry totals only).</summary>
+    public const string TaxPosted = "erp-finance.tax-posted.v1";
+
     /// <summary>A draft sales document that had a reference was deleted (its maker, a module that asked for it through the API, frees what it billed).</summary>
     public const string SalesDraftRemoved = "erp-finance.sales-draft-removed.v1";
 
@@ -105,6 +108,21 @@ public sealed record PurchasePostedProject(string ProjectCode, decimal Net);
 public sealed record TreasuryPosted(
     string CompanyCode, string Kind, string Number, DateOnly Date, string PartyCode, string BankAccountCode, string Currency, decimal Amount,
     decimal WithholdingAmount, decimal Advance, string EntryNumber, IReadOnlyList<Treasury.AllocationDto> Allocations);
+
+/// <summary>One line of a bill or debit note: its tax code (null when none was set), the rate kept on the line and its net and tax, always positive (the kind says whether it adds or takes back).</summary>
+public sealed record TaxPostedLine(int LineNumber, string? TaxCode, decimal Rate, decimal Net, decimal Tax);
+
+/// <summary>The withholding of a receipt or payment: the code, its rate (a percentage), the amount the rate was applied to and the amount withheld.</summary>
+public sealed record TaxPostedWithholding(string Code, decimal Rate, decimal Base, decimal Amount);
+
+/// <summary>
+/// <c>erp-finance.tax-posted.v1</c>: sent for every posted bill and debit note (<paramref name="Lines"/>, even when no line has tax) and for every posted receipt and payment that withheld tax
+/// (<paramref name="Withholding"/>). Amounts are in the company's currency (Finance books in it only). <paramref name="Replayed"/> is true when an admin's replay sends it again.
+/// </summary>
+/// <param name="Kind">"bill", "debit-note", "receipt" or "payment".</param>
+public sealed record TaxPosted(
+    string CompanyCode, string Kind, string Number, DateOnly Date, string PartyCode, string? PartyNameEn, string? PartyNameAr, string? PartyTaxNumber,
+    string Currency, string EntryNumber, IReadOnlyList<TaxPostedLine> Lines, TaxPostedWithholding? Withholding, DateTimeOffset? PostedAt, bool? Replayed);
 
 /// <summary>This module's copy of <c>erp-purchasing.order-changed.v1</c> (lines with what was received).</summary>
 public sealed record PurchasingOrderLine(int LineNumber, string ItemCode, string? Description, decimal Quantity, decimal UnitPrice, decimal ReceivedQuantity);

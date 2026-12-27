@@ -63,6 +63,10 @@ public sealed partial class PurchaseTests
         (billed.BillNumber, billed.Lines.Single().OrderNumber, billed.Lines.Single().Quantity, billed.Lines.Single().Net, billed.Lines.Single().MatchedValue)
             .ShouldBe((posted.Value.Number!, "PO-2027-000001", 4m, 22m, 20m));
         (await OrderAsync("m1")).Lines.Single(l => l.LineNumber == 1).BilledQuantity.ShouldBe(4m);
+
+        var tax = (TaxPosted)books.Published.Single(e => e.Type == FinanceEvents.TaxPosted).Data;
+        (tax.Kind, tax.Number, tax.Withholding, tax.Replayed).ShouldBe(("bill", posted.Value.Number!, null, (bool?)null));
+        (tax.Lines.Sum(l => l.Net), tax.Lines.Sum(l => l.Tax)).ShouldBe((posted.Value.Net, posted.Value.Tax));
     }
 
     [Fact]

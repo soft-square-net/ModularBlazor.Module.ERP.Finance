@@ -242,6 +242,7 @@ public sealed class PostPurchaseHandler(
             document.Post(number, entry!.Number!, access.UserId, clock.GetUtcNow());
             BillMatching.Bill(events, document, number, orders);
             PostedEvents.Purchase(events, document);
+            PostedEvents.Tax(events, document);
             await entries.AddAsync(entry, token); // one SaveChanges: the entry and the document's new state
             return PurchaseDto.From(document);
         }, ct);

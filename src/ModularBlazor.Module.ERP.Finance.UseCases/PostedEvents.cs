@@ -36,6 +36,24 @@ internal static class PostedEvents
             [.. d.Allocations.Select(a => new AllocationDto(a.DocumentId, a.DocumentNumber, a.Amount))]),
         $"treasury:{d.CompanyCode}:{d.Number}");
 
+    /// <summary>The tax lines of a posted bill or debit note.</summary>
+    public static void Tax(IIntegrationEvents events, PurchaseDocument d, bool replayed = false) => events.Publish(FinanceEvents.TaxPosted,
+        new TaxPosted(d.CompanyCode, d.Kind == PurchaseKind.Bill ? "bill" : "debit-note", d.Number!, d.Date, d.PartyCode, d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber,
+            d.Currency, d.EntryNumber!, [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new TaxPostedLine(l.LineNumber, l.TaxCode, l.TaxRate, l.Net, l.Tax))], null,
+            d.PostedAt, replayed ? true : null),
+        $"tax:{d.CompanyCode}:{(d.Kind == PurchaseKind.Bill ? "bill" : "debit-note")}:{d.Number}");
+
+    /// <summary>The withholding of a posted receipt or payment; nothing is sent when none was withheld.</summary>
+    public static void Tax(IIntegrationEvents events, TreasuryDocument d, bool replayed = false)
+    {
+        if (d.WithholdingCode is null || d.WithholdingAmount == 0) return;
+        var kind = d.Kind == TreasuryKind.Receipt ? "receipt" : "payment";
+        events.Publish(FinanceEvents.TaxPosted,
+            new TaxPosted(d.CompanyCode, kind, d.Number!, d.Date, d.PartyCode, d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.Currency, d.EntryNumber!, [],
+                new TaxPostedWithholding(d.WithholdingCode, d.WithholdingRate, d.WithholdingBase, d.WithholdingAmount), d.PostedAt, replayed ? true : null),
+            $"tax:{d.CompanyCode}:{kind}:{d.Number}");
+    }
+
     public static void Journal(IIntegrationEvents events, JournalEntry entry) => events.Publish(FinanceEvents.JournalPosted,
         new JournalPosted(entry.CompanyCode, entry.Number!, entry.Date, entry.Currency, entry.ReversesNumber,
             [.. entry.Lines.OrderBy(l => l.LineNumber).Select(l => new JournalPostedLine(l.AccountCode, l.Debit, l.Credit))]),

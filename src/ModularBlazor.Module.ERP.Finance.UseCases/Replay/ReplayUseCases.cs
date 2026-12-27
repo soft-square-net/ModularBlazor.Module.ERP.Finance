@@ -21,14 +21,15 @@ public static class ReplayKinds
     public const string Purchases = "purchase-posted";
     public const string Treasury = "treasury-posted";
     public const string Journal = "journal-posted";
+    public const string Tax = "tax-posted";
 
-    public static IReadOnlyList<string> All { get; } = [Accounts, BankAccounts, Sales, Purchases, Treasury, Journal];
+    public static IReadOnlyList<string> All { get; } = [Accounts, BankAccounts, Sales, Purchases, Treasury, Journal, Tax];
 
     /// <summary>
     /// What a replay sends when the admin names nothing: all but <see cref="Sales"/>. A module that queues a new invoice for the tax authority (EInvoicing) reads
     /// <c>sales-posted</c>, so sending invoices again is a choice made by name (each event carries <c>replayed: true</c>, for a module that must not act on it).
     /// </summary>
-    public static IReadOnlyList<string> Default { get; } = [Accounts, BankAccounts, Purchases, Treasury, Journal];
+    public static IReadOnlyList<string> Default { get; } = [Accounts, BankAccounts, Purchases, Treasury, Journal, Tax];
 
     public static string? Normalize(string? name)
     {
@@ -86,6 +87,8 @@ public sealed class ReplayHandler(
                 ReplayKinds.Sales => await PagesAsync(sales, (id, take) => new PostedSalesAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Sales(events, d, replayed: true), ct),
                 ReplayKinds.Purchases => await PagesAsync(purchases, (id, take) => new PostedPurchasesAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Purchase(events, d), ct),
                 ReplayKinds.Treasury => await PagesAsync(treasury, (id, take) => new PostedTreasuryAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Treasury(events, d), ct),
+                ReplayKinds.Tax => await PagesAsync(purchases, (id, take) => new PostedPurchasesAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Tax(events, d, replayed: true), ct)
+                    + await PagesAsync(treasury, (id, take) => new PostedTreasuryAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Tax(events, d, replayed: true), ct),
                 _ => await PagesAsync(entries, (id, take) => new PostedEntriesAfterSpec(company, id, take), e => e.Id, e => PostedEvents.Journal(events, e), ct)
             };
             sent.Add(new ReplayCount(kind, count));
