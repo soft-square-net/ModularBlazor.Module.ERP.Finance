@@ -329,5 +329,8 @@
   "The books agree with the bank.": "الدفاتر متفقة مع البنك.",
   "The books and the bank differ by {0}: look for a missing entry or a wrong opening balance.": "الدفاتر والبنك مختلفان بمقدار {0}: ابحث عن قيد ناقص أو رصيد افتتاحي خاطئ.",
   "This statement has no closing balance, so there is nothing to check against the books.": "ليس لهذا الكشف رصيد إقفال، فلا شيء يُقارن بالدفاتر.",
-  "Save balances": "حفظ الأرصدة"
+  "Save balances": "حفظ الأرصدة",
+  "Several ledger lines": "عدة سطور من الدفاتر",
+  "Chosen: {0} of {1}": "المختار: {0} من {1}",
+  "Match the chosen lines": "مطابقة السطور المختارة"
 }

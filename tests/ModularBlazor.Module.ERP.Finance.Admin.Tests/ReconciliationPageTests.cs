@@ -78,4 +78,38 @@ public sealed class ReconciliationPageTests : FinanceTestContext
         Api.Bodies["PUT /api/erp-finance/reconciliation/HQ/statements/7/balances"].ShouldContain("\"closingBalance\":45");
         page.FindAll("[role=alert]").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void SeveralLedgerLinesCanBeTickedAndMatchedToOneStatementLineOnlyWhenTheyAddUp()
+    {
+        var detail = Detail.Replace("\"candidates\": [ { \"lineId\": 11, \"entryId\": 3, \"number\": \"JV-2027-000003\", \"date\": \"2027-03-15\", \"description\": \"Receipt\", \"amount\": 50 } ]",
+            "\"candidates\": [ { \"lineId\": 11, \"entryId\": 3, \"number\": \"JV-2027-000003\", \"date\": \"2027-03-15\", \"description\": \"Receipt\", \"amount\": 20 }, { \"lineId\": 12, \"entryId\": 4, \"number\": \"JV-2027-000004\", \"date\": \"2027-03-15\", \"description\": \"Receipt\", \"amount\": 30 } ]")
+            .Replace("\"suggestedLineId\": 11", "\"suggestedLineId\": null");
+        Api.Answers["/api/erp-finance/bank-accounts/HQ"] = Banks;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements"] = $"[ {Summary} ]";
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7"] = detail;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7/lines/1/match"] = detail.Replace("\"status\": \"open\", \"match\": null", "\"status\": \"matched\", \"match\": { \"lineId\": 11, \"entryId\": 3, \"number\": \"JV-2027-000003\", \"date\": \"2027-03-15\", \"description\": \"Receipt\", \"amount\": 20 }, \"matches\": [ { \"lineId\": 11, \"entryId\": 3, \"number\": \"JV-2027-000003\", \"date\": \"2027-03-15\", \"description\": \"Receipt\", \"amount\": 20 }, { \"lineId\": 12, \"entryId\": 4, \"number\": \"JV-2027-000004\", \"date\": \"2027-03-15\", \"description\": \"Receipt\", \"amount\": 30 } ]");
+
+        var page = Render<Reconciliation>();
+        page.WaitForAssertion(() => page.Find("#fn-bank"));
+        page.Find("#fn-bank").Change("CIB");
+        page.WaitForAssertion(() => page.Find("tr[data-statement='7']"));
+        page.Find("tr[data-statement='7'] .fn-open").Click();
+        page.WaitForAssertion(() => page.Find("tr[data-line='1']"));
+
+        var picks = page.FindAll("tr[data-line='1'] .fn-several-pick");
+        picks.Count.ShouldBe(2);
+        page.Find("tr[data-line='1'] .fn-match-several").HasAttribute("disabled").ShouldBeTrue();
+        picks[0].Change(true);
+        page.Find("tr[data-line='1'] .fn-match-several").HasAttribute("disabled").ShouldBeTrue();   // 20 of 50
+        page.FindAll("tr[data-line='1'] .fn-several-pick")[1].Change(true);
+        page.Find("tr[data-line='1'] .fn-several-sum").TextContent.ShouldContain("50.00");
+        page.Find("tr[data-line='1'] .fn-match-several").HasAttribute("disabled").ShouldBeFalse();
+
+        page.Find("tr[data-line='1'] .fn-match-several").Click();
+
+        page.WaitForAssertion(() => page.FindAll("tr[data-line='1'][data-status='matched'] a.mud-link").Count.ShouldBe(2));
+        Api.Bodies["POST /api/erp-finance/reconciliation/HQ/statements/7/lines/1/match"].ShouldContain("\"moreBookLineIds\":[12]");
+        page.FindAll("[role=alert]").ShouldBeEmpty();
+    }
 }

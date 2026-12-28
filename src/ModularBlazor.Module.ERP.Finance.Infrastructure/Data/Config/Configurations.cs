@@ -395,6 +395,14 @@ public sealed class BankStatementConfiguration : IEntityTypeConfiguration<BankSt
             line.Property(l => l.Amount).HasPrecision(19, 4);
             line.Property(l => l.MatchedBy).HasMaxLength(200);
             line.HasIndex(l => l.MatchedLineId);
+            line.OwnsMany(l => l.Extra, extra =>
+            {
+                extra.ToTable("bank_statement_line_matches");
+                extra.WithOwner().HasForeignKey("StatementLineId");
+                extra.HasKey(e => e.Id);
+                extra.HasIndex(e => e.JournalLineId);
+            });
+            line.Ignore(l => l.MatchedLineIds);
         });
     }
 }

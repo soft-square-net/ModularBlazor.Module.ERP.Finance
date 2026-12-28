@@ -19,7 +19,9 @@ public sealed class BookLines(FinanceDbContext context) : IBookLines
             .Where(r => r.l.AccountCode == accountCode);
         var matched = context.BankStatements.AsNoTracking().Where(s => s.CompanyCode == company)
             .SelectMany(s => s.Lines).Where(l => l.MatchedLineId != null).Select(l => l.MatchedLineId!.Value);
-        var rows = await lines.Where(r => !matched.Contains(r.l.Id))
+        var extra = context.BankStatements.AsNoTracking().Where(s => s.CompanyCode == company)
+            .SelectMany(s => s.Lines).SelectMany(l => l.Extra).Select(x => x.JournalLineId);
+        var rows = await lines.Where(r => !matched.Contains(r.l.Id) && !extra.Contains(r.l.Id))
             .Select(r => new Row(r.l.Id, r.e.Id, r.e.Number!, r.e.Date, r.l.Description, r.e.Description, r.l.Debit - r.l.Credit))
             .ToListAsync(ct);
         return [.. rows.Select(ToLine)];

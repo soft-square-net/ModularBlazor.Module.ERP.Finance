@@ -9709,6 +9709,9 @@ namespace ModularBlazor.Module.ERP.Finance.Client
         [System.Text.Json.Serialization.JsonPropertyName("bookLineId")]
         public int BookLineId { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("moreBookLineIds")]
+        public System.Collections.Generic.IReadOnlyList<int>? MoreBookLineIds { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -11471,6 +11474,9 @@ namespace ModularBlazor.Module.ERP.Finance.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("suggestedLineId")]
         public int? SuggestedLineId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("matches")]
+        public System.Collections.Generic.IReadOnlyList<BookLine>? Matches { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

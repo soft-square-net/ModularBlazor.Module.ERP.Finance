@@ -137,10 +137,19 @@
                 <td dir="auto">@l.Reference</td>
                 <td class="fn-num">@Money(l.Amount)</td>
                 <td>
-                  @if (l.Match is { } m)
+                  @if (l.Match is not null)
                   {
-                    <a class="mud-link" href="@($"erp-finance/journal?entry={m.EntryId}")"><bdi dir="ltr">@m.Number</bdi></a>
-                    <span class="fn-muted"><bdi dir="ltr">@ReportSelection.Iso(m.Date)</bdi></span>
+                    @foreach (var m in l.Matches is { Count: > 0 } all ? all : [l.Match])
+                    {
+                      <div class="fn-matched-line">
+                        <a class="mud-link" href="@($"erp-finance/journal?entry={m.EntryId}")"><bdi dir="ltr">@m.Number</bdi></a>
+                        <span class="fn-muted"><bdi dir="ltr">@ReportSelection.Iso(m.Date)</bdi></span>
+                        @if (l.Matches is { Count: > 1 })
+                        {
+                          <span class="fn-muted">@Money(m.Amount)</span>
+                        }
+                      </div>
+                    }
                   }
                   else if (l.PendingEntryId is not null)
                   {
@@ -159,6 +168,18 @@
                     {
                       <span class="fn-muted">@L["Suggested"]</span>
                     }
+                    <details class="fn-several" data-line="@l.LineNumber">
+                      <summary>@L["Several ledger lines"]</summary>
+                      @foreach (var c in _detail.Candidates)
+                      {
+                        <label class="fn-several-line">
+                          <input type="checkbox" class="fn-several-pick" checked="@Ticked(l.LineNumber, c.LineId)" @onchange="e => Tick(l.LineNumber, c.LineId, e)" />
+                          <bdi dir="ltr">@c.Number</bdi> · <bdi dir="ltr">@ReportSelection.Iso(c.Date)</bdi> · @c.Description · @Money(c.Amount)
+                        </label>
+                      }
+                      <p class="mud-typography mud-typography-body2 fn-muted fn-several-sum">@L["Chosen: {0} of {1}", ReportSelection.Amount(TickedSum(l.LineNumber)), ReportSelection.Amount(l.Amount)]</p>
+                      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small fn-match-several" disabled="@(Busy || TickedIds(l.LineNumber).Count < 2 || TickedSum(l.LineNumber) != l.Amount)" @onclick="() => MatchSeveralAsync(l)">@L["Match the chosen lines"]</button>
+                    </details>
                   }
                 </td>
                 <td>
@@ -197,6 +218,7 @@
   private string _fileName = "";
   private readonly Dictionary<int, string> _picks = [];
   private readonly Dictionary<int, string> _accounts = [];
+  private readonly Dictionary<int, HashSet<int>> _ticks = [];
 
   private static RenderFragment Money(decimal value) => builder =>
   {
@@ -209,6 +231,19 @@
   /// <summary>What is chosen for a line: the ledger line picked, else the one suggested.</summary>
   private string PickOf(StatementLineDto line) =>
     _picks.TryGetValue(line.LineNumber, out var picked) ? picked : line.SuggestedLineId?.ToString() ?? "";
+
+  private bool Ticked(int line, int lineId) => _ticks.TryGetValue(line, out var set) && set.Contains(lineId);
+
+  private IReadOnlyList<int> TickedIds(int line) => _detail is null || !_ticks.TryGetValue(line, out var set)
+    ? [] : [.. _detail.Candidates.Where(c => set.Contains(c.LineId)).Select(c => c.LineId)];
+
+  private decimal TickedSum(int line) => _detail is null ? 0m : _detail.Candidates.Where(c => TickedIds(line).Contains(c.LineId)).Sum(c => c.Amount);
+
+  private void Tick(int line, int lineId, ChangeEventArgs e)
+  {
+    if (!_ticks.TryGetValue(line, out var set)) _ticks[line] = set = [];
+    if (e.Value is true) set.Add(lineId); else set.Remove(lineId);
+  }
 
   private string AccountOf(int line) => _accounts.GetValueOrDefault(line, "");
 
@@ -273,6 +308,7 @@
   {
     _picks.Clear();
     _accounts.Clear();
+    _ticks.Clear();
     _detail = await Api.GetStatementAsync(_company, id);
     ShowBalances();
   }, then: LoadAsync);
@@ -297,6 +333,14 @@
     var bookLine = int.Parse(PickOf(line), System.Globalization.CultureInfo.InvariantCulture);
     _detail = await Api.MatchStatementLineAsync(_company, _detail!.Summary.Id, line.LineNumber, new MatchRequest { Version = _detail.Summary.Version, BookLineId = bookLine });
     _picks.Remove(line.LineNumber);
+  }, then: LoadAsync);
+
+  private Task MatchSeveralAsync(StatementLineDto line) => RunAsync(async () =>
+  {
+    var ids = TickedIds(line.LineNumber);
+    _detail = await Api.MatchStatementLineAsync(_company, _detail!.Summary.Id, line.LineNumber,
+      new MatchRequest { Version = _detail.Summary.Version, BookLineId = ids[0], MoreBookLineIds = [.. ids.Skip(1)] });
+    _ticks.Remove(line.LineNumber);
   }, then: LoadAsync);
 
   private Task UnmatchAsync(StatementLineDto line) => RunAsync(async () =>

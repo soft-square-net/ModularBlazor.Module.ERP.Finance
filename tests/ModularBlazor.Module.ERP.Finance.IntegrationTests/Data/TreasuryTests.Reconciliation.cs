@@ -60,6 +60,37 @@ public sealed partial class TreasuryTests
     }
 
     [Fact]
+    public async Task SeveralLedgerLinesMatchOneStatementLineWhenTheyAddUpAndAreFreedTogether()
+    {
+        await SeedBookAsync("many");   // a receipt of 50
+        var second = await InvoiceAsync("many", 30m);
+        await SettleAsync("many", TreasuryKind.Receipt, 30m, parts: new AllocationLine(second.Id, 30m));
+        var id = (await ImportAsync("many", "Date,Description,Amount\n2027-03-16,Deposit of two receipts,80\n2027-03-17,Other,10\n", opening: 0m, closing: 90m)).Value.StatementId!.Value;
+        var statement = await OpenStatementAsync("many", id);
+        var both = statement.Candidates.Select(c => c.LineId).ToList();
+        both.Count.ShouldBe(2);
+        statement.Lines[0].SuggestedLineId.ShouldBeNull();   // no single line makes 80
+
+        await using var context = database.For("many");
+        var books = new Books(context, "mona");
+        (await books.MatchLine.Handle(new MatchLineCommand("HQ", id, 1, statement.Summary.Version, both[0]), Ct)).Status.ShouldBe(ResultStatus.Conflict);   // one alone is 50 or 30
+        (await books.MatchLine.Handle(new MatchLineCommand("HQ", id, 1, statement.Summary.Version, both[0], [both[0]]), Ct)).Status.ShouldBe(ResultStatus.Conflict);   // twice
+
+        var matched = await books.MatchLine.Handle(new MatchLineCommand("HQ", id, 1, statement.Summary.Version, both[0], [both[1]]), Ct);
+        matched.IsSuccess.ShouldBeTrue(Why(matched));
+        matched.Value.Lines[0].Matches!.Select(m => m.LineId).ShouldBe(both);
+        (matched.Value.Lines[0].Status, matched.Value.Candidates.Count, matched.Value.UnmatchedBook).ShouldBe(("matched", 0, 0m));
+
+        // Another statement cannot take either of them again.
+        var other = (await ImportAsync("many", "Date,Description,Amount\n2027-03-16,again,30\n")).Value.StatementId!.Value;
+        (await books.MatchLine.Handle(new MatchLineCommand("HQ", other, 1, 1, both[1]), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+
+        var undone = await books.UnmatchLine.Handle(new UnmatchLineCommand("HQ", id, 1, matched.Value.Summary.Version), Ct);
+        undone.Value.Candidates.Select(c => c.LineId).Order().ShouldBe(both.Order());
+        undone.Value.Lines[0].Matches.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task ABalanceCheckComparesTheBooksWithTheBankAndNamesWhatIsLeftOver()
     {
         await SeedBookAsync("balance");

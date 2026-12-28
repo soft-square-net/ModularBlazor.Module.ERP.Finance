@@ -329,5 +329,8 @@
   "The books agree with the bank.": "The books agree with the bank.",
   "The books and the bank differ by {0}: look for a missing entry or a wrong opening balance.": "The books and the bank differ by {0}: look for a missing entry or a wrong opening balance.",
   "This statement has no closing balance, so there is nothing to check against the books.": "This statement has no closing balance, so there is nothing to check against the books.",
-  "Save balances": "Save balances"
+  "Save balances": "Save balances",
+  "Several ledger lines": "Several ledger lines",
+  "Chosen: {0} of {1}": "Chosen: {0} of {1}",
+  "Match the chosen lines": "Match the chosen lines"
 }

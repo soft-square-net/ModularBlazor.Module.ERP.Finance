@@ -1482,6 +1482,34 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.SqlSer
 
                             b1.WithOwner()
                                 .HasForeignKey("BankStatementId");
+
+                            b1.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate.StatementLineMatch", "Extra", b2 =>
+                                {
+                                    b2.Property<int>("Id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("int");
+
+                                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b2.Property<int>("Id"));
+
+                                    b2.Property<int>("JournalLineId")
+                                        .HasColumnType("int");
+
+                                    b2.Property<int>("StatementLineId")
+                                        .HasColumnType("int");
+
+                                    b2.HasKey("Id");
+
+                                    b2.HasIndex("JournalLineId");
+
+                                    b2.HasIndex("StatementLineId");
+
+                                    b2.ToTable("bank_statement_line_matches", "erp_finance");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("StatementLineId");
+                                });
+
+                            b1.Navigation("Extra");
                         });
 
                     b.Navigation("Lines");

@@ -5,6 +5,17 @@ namespace ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 /// <summary>A line of a bank statement as the file gives it. Money in is positive, money out is negative.</summary>
 public sealed record StatementLineInput(DateOnly Date, string Description, string? Reference, decimal Amount);
 
+/// <summary>One more ledger line matched to a statement line (a deposit of several receipts).</summary>
+public sealed class StatementLineMatch
+{
+    private StatementLineMatch() { } // EF Core
+
+    internal StatementLineMatch(int journalLineId) => JournalLineId = journalLineId;
+
+    public int Id { get; private set; }
+    public int JournalLineId { get; private set; }
+}
+
 /// <summary>One line of a statement, and the ledger line of the bank account it is matched to (none yet, or none to be).</summary>
 public sealed class StatementLine
 {
@@ -22,6 +33,12 @@ public sealed class StatementLine
 
     /// <summary>The journal line (of the bank account's ledger account) this statement line is the other side of.</summary>
     public int? MatchedLineId { get; internal set; }
+    /// <summary>The other ledger lines of the same match, when several together make the statement line's amount. Empty for a one-to-one match.</summary>
+    public List<StatementLineMatch> Extra { get; private set; } = [];
+
+    /// <summary>Every ledger line this statement line is matched to, the first one first.</summary>
+    public IReadOnlyList<int> MatchedLineIds => MatchedLineId is { } first ? [first, .. Extra.Select(e => e.JournalLineId)] : [];
+
     public string? MatchedBy { get; internal set; }
     public DateTimeOffset? MatchedAt { get; internal set; }
 
@@ -110,7 +127,17 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
         var line = Line(number);
         if (line.MatchedLineId is not null) throw new DomainException($"Line {number} is matched already.");
         (line.MatchedLineId, line.MatchedBy, line.MatchedAt, line.PendingEntryId) = (journalLineId, user, now, null);
+        line.Extra.Clear();
         Version++;
+    }
+
+    /// <summary>Matches a line to several ledger lines at once. Whether their amounts add up is the use case's check.</summary>
+    public void MatchMany(int number, IReadOnlyList<int> journalLineIds, string? user, DateTimeOffset now)
+    {
+        if (journalLineIds.Count == 0) throw new DomainException("Choose at least one ledger line.");
+        if (journalLineIds.Distinct().Count() != journalLineIds.Count) throw new DomainException("A ledger line can be chosen once.");
+        Match(number, journalLineIds[0], user, now);
+        Line(number).Extra.AddRange(journalLineIds.Skip(1).Select(id => new StatementLineMatch(id)));
     }
 
     public void Unmatch(int number)
@@ -118,6 +145,7 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
         var line = Line(number);
         if (line.MatchedLineId is null && line.PendingEntryId is null) throw new DomainException($"Line {number} is not matched.");
         (line.MatchedLineId, line.MatchedBy, line.MatchedAt, line.PendingEntryId) = (null, null, null, null);
+        line.Extra.Clear();
         Version++;
     }
 
@@ -158,6 +186,6 @@ public sealed class StatementByHashSpec : SingleResultSpecification<BankStatemen
 public sealed class StatementsMatchingSpec : Specification<BankStatement>
 {
     public StatementsMatchingSpec(string companyCode, IReadOnlyCollection<int> journalLineIds) =>
-        Query.Where(s => s.CompanyCode == companyCode && s.Lines.Any(l => l.MatchedLineId != null && journalLineIds.Contains(l.MatchedLineId.Value)))
+        Query.Where(s => s.CompanyCode == companyCode && s.Lines.Any(l => (l.MatchedLineId != null && journalLineIds.Contains(l.MatchedLineId.Value)) || l.Extra.Any(x => journalLineIds.Contains(x.JournalLineId))))
             .Include(s => s.Lines);
 }

@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance",
     "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "servers": [
     {
@@ -5490,6 +5490,16 @@
           "bookLineId": {
             "type": "integer",
             "format": "int32"
+          },
+          "moreBookLineIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -7551,6 +7561,15 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "matches": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BookLine"
+            }
           }
         }
       },

@@ -1495,6 +1495,34 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
 
                             b1.WithOwner()
                                 .HasForeignKey("BankStatementId");
+
+                            b1.OwnsMany("ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate.StatementLineMatch", "Extra", b2 =>
+                                {
+                                    b2.Property<int>("Id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("NUMBER(10)");
+
+                                    OraclePropertyBuilderExtensions.UseIdentityColumn(b2.Property<int>("Id"));
+
+                                    b2.Property<int>("JournalLineId")
+                                        .HasColumnType("NUMBER(10)");
+
+                                    b2.Property<int>("StatementLineId")
+                                        .HasColumnType("NUMBER(10)");
+
+                                    b2.HasKey("Id");
+
+                                    b2.HasIndex("JournalLineId");
+
+                                    b2.HasIndex("StatementLineId");
+
+                                    b2.ToTable("bank_statement_line_matches", (string)null);
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("StatementLineId");
+                                });
+
+                            b1.Navigation("Extra");
                         });
 
                     b.Navigation("Lines");

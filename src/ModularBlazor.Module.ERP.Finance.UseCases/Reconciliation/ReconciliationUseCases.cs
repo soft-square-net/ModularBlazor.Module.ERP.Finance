@@ -34,10 +34,11 @@ public sealed record StatementSummaryDto(
 }
 
 /// <param name="Status">open, matched or entry-drafted.</param>
-/// <param name="Match">The ledger line it is matched to.</param>
+/// <param name="Match">The ledger line it is matched to (the first one, when several).</param>
+/// <param name="Matches">Every ledger line it is matched to, the first one first; empty when open.</param>
 /// <param name="SuggestedLineId">A ledger line with the same amount near the same date, proposed and not matched.</param>
 public sealed record StatementLineDto(
-    int LineNumber, DateOnly Date, string Description, string? Reference, decimal Amount, string Status, BookLine? Match, int? PendingEntryId, int? SuggestedLineId);
+    int LineNumber, DateOnly Date, string Description, string? Reference, decimal Amount, string Status, BookLine? Match, int? PendingEntryId, int? SuggestedLineId, IReadOnlyList<BookLine>? Matches = null);
 
 /// <summary>
 /// Whether the books and the bank agree on the statement's last day. <paramref name="BookBalance"/> is the bank account's ledger balance that day and <paramref name="StatementBalance"/> the closing balance.
@@ -81,13 +82,14 @@ public sealed class StatementViews(IBookLines book, IReadRepository<BankAccount>
 
         var candidates = (await book.UnmatchedAsync(statement.CompanyCode, bank.AccountCode,
             statement.FromDate.AddDays(-Slack), statement.ToDate.AddDays(Slack), ct)).OrderBy(b => b.Date).ThenBy(b => b.LineId).ToList();
-        var matched = await book.FindAsync(statement.CompanyCode, [.. statement.Lines.Where(l => l.MatchedLineId is not null).Select(l => l.MatchedLineId!.Value)], ct);
+        var matched = await book.FindAsync(statement.CompanyCode, [.. statement.Lines.SelectMany(l => l.MatchedLineIds).Distinct()], ct);
 
         var suggested = Suggest(statement.Lines.Where(l => l.MatchedLineId is null && l.PendingEntryId is null).ToList(), candidates);
         var lines = statement.Lines.OrderBy(l => l.LineNumber).Select(l => new StatementLineDto(
             l.LineNumber, l.Date, l.Description, l.Reference, l.Amount,
             l.MatchedLineId is not null ? "matched" : l.PendingEntryId is not null ? "entry-drafted" : "open",
-            l.MatchedLineId is { } id ? matched.GetValueOrDefault(id) : null, l.PendingEntryId, suggested.TryGetValue(l.LineNumber, out var pick) ? pick : null)).ToList();
+            l.MatchedLineId is { } id ? matched.GetValueOrDefault(id) : null, l.PendingEntryId, suggested.TryGetValue(l.LineNumber, out var pick) ? pick : null,
+            [.. l.MatchedLineIds.Where(matched.ContainsKey).Select(i => matched[i])])).ToList();
 
         return new StatementDetailDto(StatementSummaryDto.Of(statement), lines, candidates,
             statement.Lines.Where(l => l.MatchedLineId is null).Sum(l => l.Amount), candidates.Sum(c => c.Amount), await CheckAsync(statement, bank, ct));
@@ -193,7 +195,8 @@ public sealed class ImportStatementHandler(
     }
 }
 
-public sealed record MatchLineCommand(string Company, int Id, int Line, int Version, int BookLineId) : ICommand<Result<StatementDetailDto>>;
+/// <param name="MoreBookLineIds">Further ledger lines of the same match: together with <paramref name="BookLineId"/> they must add up to the statement line's amount.</param>
+public sealed record MatchLineCommand(string Company, int Id, int Line, int Version, int BookLineId, IReadOnlyList<int>? MoreBookLineIds = null) : ICommand<Result<StatementDetailDto>>;
 
 public sealed class MatchLineHandler(
     IRepository<BankStatement> statements, IReadRepository<BankAccount> banks, IBookLines book, StatementViews views, IAccessScopes access, TimeProvider clock)
@@ -210,17 +213,21 @@ public sealed class MatchLineHandler(
         var bank = await banks.FirstOrDefaultAsync(new BankAccountSpec(company, statement.BankAccountCode), ct);
         if (bank is null) return Result<StatementDetailDto>.NotFound($"There is no bank account {statement.BankAccountCode}.");
 
-        // The ledger line must be a posted one of the bank's ledger account, with the same amount, not matched elsewhere.
-        var found = await book.FindAsync(company, [command.BookLineId], ct);
-        if (!found.TryGetValue(command.BookLineId, out var bookLine))
-            return Result<StatementDetailDto>.Conflict("That ledger line is not posted.");
-        var account = (await book.UnmatchedAsync(company, bank.AccountCode, bookLine.Date, bookLine.Date, ct)).Any(b => b.LineId == bookLine.LineId);
-        if (!account)
+        // The ledger lines must be posted ones of the bank's ledger account, free, and together make the statement line's amount.
+        int[] ids = [command.BookLineId, .. command.MoreBookLineIds ?? []];
+        if (ids.Distinct().Count() != ids.Length) return Result<StatementDetailDto>.Conflict("A ledger line can be chosen once.");
+        var found = await book.FindAsync(company, ids, ct);
+        if (ids.Any(i => !found.ContainsKey(i))) return Result<StatementDetailDto>.Conflict("That ledger line is not posted.");
+        var free = (await book.UnmatchedAsync(company, bank.AccountCode, found.Values.Min(b => b.Date), found.Values.Max(b => b.Date), ct)).Select(b => b.LineId).ToHashSet();
+        if (ids.Any(i => !free.Contains(i)))
             return Result<StatementDetailDto>.Conflict("That ledger line is not a free line of this bank account.");
-        if (bookLine.Amount != line.Amount)
-            return Result<StatementDetailDto>.Conflict($"The statement line is {line.Amount:0.00} and the ledger line {bookLine.Amount:0.00}: they must be equal to match.");
+        var total = ids.Sum(i => found[i].Amount);
+        if (total != line.Amount)
+            return Result<StatementDetailDto>.Conflict(ids.Length == 1
+                ? $"The statement line is {line.Amount:0.00} and the ledger line {total:0.00}: they must be equal to match."
+                : $"The statement line is {line.Amount:0.00} and the {ids.Length} ledger lines add up to {total:0.00}: they must be equal to match.");
 
-        statement.Match(command.Line, bookLine.LineId, access.UserId, clock.GetUtcNow());
+        statement.MatchMany(command.Line, ids, access.UserId, clock.GetUtcNow());
         await statements.UpdateAsync(statement, ct);
         return await views.BuildAsync(statement, ct);
     }

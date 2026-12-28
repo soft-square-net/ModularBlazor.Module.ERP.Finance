@@ -50,4 +50,21 @@ public sealed class StatementBalanceTests
         var off = StatementViews.Balance(Day, 60m, 45m, [Book(50m)], [.. statement.Lines]);
         (off.Difference, off.Reconciled).ShouldBe((10m, false));
     }
+
+    [Fact]
+    public void ALineMatchedToSeveralLedgerLinesListsThemAllAndUndoClearsThemAll()
+    {
+        var statement = Make();
+
+        statement.MatchMany(1, [10, 11, 12], "mona", DateTimeOffset.UnixEpoch);
+
+        statement.Lines.First().MatchedLineIds.ShouldBe([10, 11, 12]);
+        Should.Throw<DomainException>(() => statement.MatchMany(1, [13], null, DateTimeOffset.UnixEpoch));   // matched already
+        Should.Throw<DomainException>(() => statement.MatchMany(2, [14, 14], null, DateTimeOffset.UnixEpoch));
+        Should.Throw<DomainException>(() => statement.MatchMany(2, [], null, DateTimeOffset.UnixEpoch));
+
+        statement.Unmatch(1);
+        statement.Lines.First().MatchedLineIds.ShouldBeEmpty();
+        statement.Lines.First().Extra.ShouldBeEmpty();
+    }
 }

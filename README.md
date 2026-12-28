@@ -328,6 +328,12 @@ with what was received) and counts what posted bills claimed.
   on the other, dated as the line). It is posted in the journal as usual, and the line matches by itself the next time the
   statement is opened. The account must be an active posting account, not a control account and not the bank itself.
 - The screen shows what is not matched on each side, so the difference to explain is in front of you.
+- **Several ledger lines to one statement line (phase 19, B1):** a bank deposit of three receipts is one statement line. Matching
+  takes the ledger lines ticked together and refuses unless they add up to the statement line's amount exactly (each must be a
+  posted, free line of the bank's account, chosen once). The first is kept as the line's match and the rest in
+  `bank_statement_line_matches`; every one counts as matched in other statements and in the balance check. Undo frees all of
+  them. The reverse (several statement lines for one ledger line, such as a payment split by the bank) is not done: such a
+  ledger line stays unmatched.
 - **Statement balances and the balance check (phase 19, B0):** a statement may carry the bank's **opening** and **closing balance**,
   typed at import or later (`PUT /erp-finance/reconciliation/{company}/statements/{id}/balances`, `reconciliation.write`); with both,
   opening plus the lines must make the closing balance or the import (or the change) is refused. With a closing balance the

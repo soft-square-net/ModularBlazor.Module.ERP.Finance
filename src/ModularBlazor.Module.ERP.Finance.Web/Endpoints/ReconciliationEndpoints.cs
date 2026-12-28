@@ -8,7 +8,7 @@ public static class ReconciliationEndpoints
 
     public sealed record BalancesRequest(int Version, decimal? OpeningBalance, decimal? ClosingBalance);
 
-    public sealed record MatchRequest(int Version, int BookLineId);
+    public sealed record MatchRequest(int Version, int BookLineId, IReadOnlyList<int>? MoreBookLineIds = null);
 
     public sealed record VersionRequest(int Version);
 
@@ -39,7 +39,7 @@ public static class ReconciliationEndpoints
         (await sender.Send(new DeleteStatementCommand(company, id, version), ct)).ToNoContentResult();
 
     private static async Task<Results<Ok<StatementDetailDto>, ProblemHttpResult>> MatchAsync(string company, int id, int line, MatchRequest b, ISender sender, CancellationToken ct) =>
-        (await sender.Send(new MatchLineCommand(company, id, line, b.Version, b.BookLineId), ct)).ToOkResult();
+        (await sender.Send(new MatchLineCommand(company, id, line, b.Version, b.BookLineId, b.MoreBookLineIds), ct)).ToOkResult();
 
     private static async Task<Results<Ok<StatementDetailDto>, ProblemHttpResult>> UnmatchAsync(string company, int id, int line, VersionRequest b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new UnmatchLineCommand(company, id, line, b.Version), ct)).ToOkResult();
