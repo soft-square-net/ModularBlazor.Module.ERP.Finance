@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance",
     "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
-    "version": "0.9.1"
+    "version": "0.9.2"
   },
   "servers": [
     {
