@@ -450,6 +450,11 @@ namespace ModularBlazor.Module.ERP.Finance.Client
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <returns>OK</returns>
         /// <exception cref="FinanceApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<StatementDetailDto> SetStatementBalancesAsync(string company, int id, BalancesRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="FinanceApiException">A server side error occurred.</exception>
         System.Threading.Tasks.Task<StatementDetailDto> EntryFromStatementLineAsync(string company, int id, int line, EntryRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
@@ -7581,6 +7586,94 @@ namespace ModularBlazor.Module.ERP.Finance.Client
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <returns>OK</returns>
         /// <exception cref="FinanceApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<StatementDetailDto> SetStatementBalancesAsync(string company, int id, BalancesRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (company == null)
+                throw new System.ArgumentNullException("company");
+
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("PUT");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/erp-finance/reconciliation/{company}/statements/{id}/balances"
+                    urlBuilder_.Append("api/erp-finance/reconciliation/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(company, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/statements/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/balances");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<StatementDetailDto>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new FinanceApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new FinanceApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="FinanceApiException">A server side error occurred.</exception>
         public virtual async System.Threading.Tasks.Task<StatementDetailDto> EntryFromStatementLineAsync(string company, int id, int line, EntryRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (company == null)
@@ -8611,6 +8704,55 @@ namespace ModularBlazor.Module.ERP.Finance.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BalanceCheckDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("date")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateOnly Date { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("bookBalance")]
+        public decimal BookBalance { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("statementBalance")]
+        public decimal StatementBalance { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("unmatchedBook")]
+        public decimal UnmatchedBook { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("unmatchedBookLines")]
+        public int UnmatchedBookLines { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("unmatchedStatement")]
+        public decimal UnmatchedStatement { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("unmatchedStatementLines")]
+        public int UnmatchedStatementLines { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("adjustedBook")]
+        public decimal AdjustedBook { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("adjustedStatement")]
+        public decimal AdjustedStatement { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("difference")]
+        public decimal Difference { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reconciled")]
+        public bool Reconciled { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class BalanceSheetDto
     {
 
@@ -8628,6 +8770,30 @@ namespace ModularBlazor.Module.ERP.Finance.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("balanced")]
         public bool Balanced { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BalancesRequest
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("version")]
+        public int Version { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("openingBalance")]
+        public decimal? OpeningBalance { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("closingBalance")]
+        public decimal? ClosingBalance { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -11167,6 +11333,9 @@ namespace ModularBlazor.Module.ERP.Finance.Client
         [System.Text.Json.Serialization.JsonPropertyName("unmatchedBook")]
         public decimal UnmatchedBook { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("check")]
+        public BalanceCheckDto? Check { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -11251,6 +11420,12 @@ namespace ModularBlazor.Module.ERP.Finance.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("preview")]
         public bool Preview { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("openingBalance")]
+        public decimal? OpeningBalance { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("closingBalance")]
+        public decimal? ClosingBalance { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -11417,6 +11592,12 @@ namespace ModularBlazor.Module.ERP.Finance.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("version")]
         public int Version { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("openingBalance")]
+        public decimal? OpeningBalance { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("closingBalance")]
+        public decimal? ClosingBalance { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

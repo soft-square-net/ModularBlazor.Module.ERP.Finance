@@ -93,6 +93,7 @@ public sealed partial class TreasuryTests(PostgreSqlDatabase database) : IClassF
         public ImportStatementHandler ImportStatement => new(new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), Companies, Access, TimeProvider.System);
         public GetStatementHandler GetStatement => new(new EfRepository<BankStatement>(context), Views);
         public MatchLineHandler MatchLine => new(new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), new BookLines(context), Views, Access, TimeProvider.System);
+        public SetBalancesHandler SetBalances => new(new EfRepository<BankStatement>(context), Views);
         public UnmatchLineHandler UnmatchLine => new(new EfRepository<BankStatement>(context), Views);
         public EntryFromLineHandler EntryFromLine => new(new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), new EfRepository<Account>(context),
             new EfRepository<JournalEntry>(context), Companies, Views, Access);

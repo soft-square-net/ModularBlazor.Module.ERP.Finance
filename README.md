@@ -327,8 +327,14 @@ with what was received) and counts what posted bills claimed.
 - **Fees and interest**: Create entry makes a draft journal entry from a line (the bank on one side, the account you type
   on the other, dated as the line). It is posted in the journal as usual, and the line matches by itself the next time the
   statement is opened. The account must be an active posting account, not a control account and not the bank itself.
-- The screen shows what is not matched on each side, so the difference to explain is in front of you. There is no
-  statement balance check yet: statements carry no opening or closing balance.
+- The screen shows what is not matched on each side, so the difference to explain is in front of you.
+- **Statement balances and the balance check (phase 19, B0):** a statement may carry the bank's **opening** and **closing balance**,
+  typed at import or later (`PUT /erp-finance/reconciliation/{company}/statements/{id}/balances`, `reconciliation.write`); with both,
+  opening plus the lines must make the closing balance or the import (or the change) is refused. With a closing balance the
+  screen shows the **balance check** for the statement's last day: the ledger balance of the bank's account (opening entries
+  too), plus statement lines not in the ledger, against the closing balance plus ledger lines not on any statement (all
+  unmatched ledger lines up to that day, older ones too). The difference is zero when everything is explained; it is shown,
+  never posted. A wrong opening balance in the books or a missing entry shows as a difference that matching cannot remove.
 - Limits: one ledger line to one statement line (a bank deposit of several receipts needs a combining entry first);
   amounts are in the company's currency.
 

@@ -48,4 +48,34 @@ public sealed class ReconciliationPageTests : FinanceTestContext
         page.WaitForAssertion(() => page.Find("tr[data-line='1'][data-status='matched'] a.mud-link").TextContent.ShouldContain("JV-2027-000003"));
         page.FindAll("[role=alert]").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void ShowsTheBalanceCheckAndSavesTheBalances()
+    {
+        var withCheck = Detail.Replace("\"unmatchedStatement\": 45", "\"check\": { \"date\": \"2027-03-17\", \"bookBalance\": 50, \"statementBalance\": 1045, \"unmatchedBook\": 50, \"unmatchedBookLines\": 1, \"unmatchedStatement\": 45, \"unmatchedStatementLines\": 2, \"adjustedBook\": 95, \"adjustedStatement\": 1095, \"difference\": -1000, \"reconciled\": false }, \"unmatchedStatement\": 45")
+                               .Replace("\"net\": 45, \"version\": 1", "\"net\": 45, \"version\": 1, \"openingBalance\": 1000, \"closingBalance\": 1045");
+        Api.Answers["/api/erp-finance/bank-accounts/HQ"] = Banks;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements"] = $"[ {Summary} ]";
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7"] = withCheck;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7/balances"] = withCheck.Replace("\"difference\": -1000, \"reconciled\": false", "\"difference\": 0, \"reconciled\": true");
+
+        var page = Render<Reconciliation>();
+        page.WaitForAssertion(() => page.Find("#fn-bank"));
+        page.Find("#fn-bank").Change("CIB");
+        page.WaitForAssertion(() => page.Find("tr[data-statement='7']"));
+        page.Find("tr[data-statement='7'] .fn-open").Click();
+
+        page.WaitForAssertion(() => page.Find("#fn-check-off"));
+        page.Find("#fn-check").GetAttribute("data-reconciled").ShouldBe("no");
+        page.Find("#fn-check-difference").TextContent.ShouldContain("1,000.00");
+        page.Find("#fn-set-closing").GetAttribute("value").ShouldBe("1045");
+
+        page.Find("#fn-set-opening").Change("0");
+        page.Find("#fn-set-closing").Change("45");
+        page.Find("#fn-balances-save").Click();
+
+        page.WaitForAssertion(() => page.Find("#fn-check-ok"));
+        Api.Bodies["PUT /api/erp-finance/reconciliation/HQ/statements/7/balances"].ShouldContain("\"closingBalance\":45");
+        page.FindAll("[role=alert]").ShouldBeEmpty();
+    }
 }

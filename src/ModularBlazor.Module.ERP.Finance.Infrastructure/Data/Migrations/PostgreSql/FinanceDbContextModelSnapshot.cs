@@ -675,6 +675,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Postgr
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<decimal?>("ClosingBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<string>("CompanyCode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -699,6 +703,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Postgr
                     b.Property<string>("ImportedBy")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("OpeningBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<string>("TenantId")
                         .IsRequired()

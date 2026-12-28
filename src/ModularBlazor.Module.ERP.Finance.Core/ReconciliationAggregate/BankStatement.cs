@@ -54,13 +54,18 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
 
     public DateOnly FromDate { get; private set; }
     public DateOnly ToDate { get; private set; }
+
+    /// <summary>The balance the bank gives before the first line and after the last one (money in is positive). Optional; with the closing one the reconciliation can prove the books agree with the bank.</summary>
+    public decimal? OpeningBalance { get; private set; }
+    public decimal? ClosingBalance { get; private set; }
     public string? ImportedBy { get; private set; }
     public DateTimeOffset ImportedAt { get; private set; }
     public int Version { get; private set; }
     public IReadOnlyList<StatementLine> Lines => _lines;
 
     public static BankStatement Create(
-        string companyCode, string bankAccountCode, string fileName, string fileHash, IReadOnlyList<StatementLineInput> lines, string? user, DateTimeOffset now)
+        string companyCode, string bankAccountCode, string fileName, string fileHash, IReadOnlyList<StatementLineInput> lines, string? user, DateTimeOffset now,
+        decimal? openingBalance = null, decimal? closingBalance = null)
     {
         if (lines.Count == 0) throw new DomainException("The statement has no lines.");
         if (lines.Count > MaxLines) throw new DomainException($"A statement has at most {MaxLines} lines.");
@@ -78,7 +83,23 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
                 throw new DomainException($"Line {index + 1} has a text that is too long.");
             statement._lines.Add(new StatementLine(index + 1, line));
         }
+        statement.SetBalancesCore(openingBalance, closingBalance);
         return statement;
+    }
+
+    /// <summary>Opening plus the lines must make the closing balance, when both are given.</summary>
+    private void SetBalancesCore(decimal? opening, decimal? closing)
+    {
+        if (opening is { } o && Math.Abs(o) > JournalEntry.MaxAmount || closing is { } c && Math.Abs(c) > JournalEntry.MaxAmount) throw new DomainException("A balance is too large.");
+        if (opening is { } open && closing is { } close && open + _lines.Sum(l => l.Amount) != close)
+            throw new DomainException($"The opening balance {open:0.00} and the statement's lines ({_lines.Sum(l => l.Amount):0.00}) make {open + _lines.Sum(l => l.Amount):0.00}, not the closing balance {close:0.00}.");
+        (OpeningBalance, ClosingBalance) = (opening, closing);
+    }
+
+    public void SetBalances(decimal? opening, decimal? closing)
+    {
+        SetBalancesCore(opening, closing);
+        Version++;
     }
 
     private StatementLine Line(int number) =>

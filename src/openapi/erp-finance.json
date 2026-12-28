@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance",
     "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
-    "version": "0.3.0"
+    "version": "0.6.0"
   },
   "servers": [
     {
@@ -3861,6 +3861,56 @@
         }
       }
     },
+    "/api/erp-finance/reconciliation/{company}/statements/{id}/balances": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_SetStatementBalances",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BalancesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/reconciliation/{company}/statements/{id}/lines/{line}/entry": {
       "post": {
         "tags": [
@@ -4415,6 +4465,67 @@
           }
         }
       },
+      "BalanceCheckDto": {
+        "required": [
+          "date",
+          "bookBalance",
+          "statementBalance",
+          "unmatchedBook",
+          "unmatchedBookLines",
+          "unmatchedStatement",
+          "unmatchedStatementLines",
+          "adjustedBook",
+          "adjustedStatement",
+          "difference",
+          "reconciled"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookBalance": {
+            "type": "number",
+            "format": "double"
+          },
+          "statementBalance": {
+            "type": "number",
+            "format": "double"
+          },
+          "unmatchedBook": {
+            "type": "number",
+            "format": "double"
+          },
+          "unmatchedBookLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unmatchedStatement": {
+            "type": "number",
+            "format": "double"
+          },
+          "unmatchedStatementLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "adjustedBook": {
+            "type": "number",
+            "format": "double"
+          },
+          "adjustedStatement": {
+            "type": "number",
+            "format": "double"
+          },
+          "difference": {
+            "type": "number",
+            "format": "double"
+          },
+          "reconciled": {
+            "type": "boolean"
+          }
+        }
+      },
       "BalanceSheetDto": {
         "required": [
           "asOf",
@@ -4440,6 +4551,34 @@
           },
           "balanced": {
             "type": "boolean"
+          }
+        }
+      },
+      "BalancesRequest": {
+        "required": [
+          "version",
+          "openingBalance",
+          "closingBalance"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "closingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7240,6 +7379,16 @@
           "unmatchedBook": {
             "type": "number",
             "format": "double"
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BalanceCheckDto"
+              }
+            ]
           }
         }
       },
@@ -7324,6 +7473,20 @@
           },
           "preview": {
             "type": "boolean"
+          },
+          "openingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "closingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7521,6 +7684,20 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "openingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "closingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

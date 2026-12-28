@@ -16,6 +16,9 @@ public interface IBookLines
     /// <summary>Lines dated from <paramref name="from"/> to <paramref name="to"/> that no statement line is matched to.</summary>
     Task<IReadOnlyList<BookLine>> UnmatchedAsync(string company, string accountCode, DateOnly from, DateOnly to, CancellationToken ct);
 
+    /// <summary>Debit minus credit of every posted line of the account dated up to <paramref name="to"/>, opening entries too: the balance the bank account holds in the books that day.</summary>
+    Task<decimal> BalanceAsync(string company, string accountCode, DateOnly to, CancellationToken ct);
+
     Task<IReadOnlyDictionary<int, BookLine>> FindAsync(string company, IReadOnlyCollection<int> lineIds, CancellationToken ct);
 
     /// <summary>The line of a posted entry on the account; null while the entry is a draft.</summary>
@@ -23,10 +26,11 @@ public interface IBookLines
 }
 
 public sealed record StatementSummaryDto(
-    int Id, string BankAccountCode, string FileName, DateOnly From, DateOnly To, DateTimeOffset ImportedAt, int Lines, int Matched, decimal Net, int Version)
+    int Id, string BankAccountCode, string FileName, DateOnly From, DateOnly To, DateTimeOffset ImportedAt, int Lines, int Matched, decimal Net, int Version,
+    decimal? OpeningBalance = null, decimal? ClosingBalance = null)
 {
     public static StatementSummaryDto Of(BankStatement s) => new(s.Id, s.BankAccountCode, s.FileName, s.FromDate, s.ToDate, s.ImportedAt,
-        s.Lines.Count, s.Lines.Count(l => l.MatchedLineId is not null), s.Lines.Sum(l => l.Amount), s.Version);
+        s.Lines.Count, s.Lines.Count(l => l.MatchedLineId is not null), s.Lines.Sum(l => l.Amount), s.Version, s.OpeningBalance, s.ClosingBalance);
 }
 
 /// <param name="Status">open, matched or entry-drafted.</param>
@@ -35,9 +39,18 @@ public sealed record StatementSummaryDto(
 public sealed record StatementLineDto(
     int LineNumber, DateOnly Date, string Description, string? Reference, decimal Amount, string Status, BookLine? Match, int? PendingEntryId, int? SuggestedLineId);
 
+/// <summary>
+/// Whether the books and the bank agree on the statement's last day. <paramref name="BookBalance"/> is the bank account's ledger balance that day and <paramref name="StatementBalance"/> the closing balance.
+/// Ledger lines not yet matched to any statement line (booked, not at the bank) and statement lines not matched to the ledger (at the bank, not booked) explain the difference:
+/// <c>Difference = (BookBalance + UnmatchedStatement) - (StatementBalance + UnmatchedBook)</c>, and zero means reconciled. Shown, never forced.
+/// </summary>
+public sealed record BalanceCheckDto(
+    DateOnly Date, decimal BookBalance, decimal StatementBalance, decimal UnmatchedBook, int UnmatchedBookLines, decimal UnmatchedStatement, int UnmatchedStatementLines,
+    decimal AdjustedBook, decimal AdjustedStatement, decimal Difference, bool Reconciled);
+
 /// <param name="Candidates">Ledger lines still unmatched around the statement's dates, for choosing by hand.</param>
 public sealed record StatementDetailDto(
-    StatementSummaryDto Summary, IReadOnlyList<StatementLineDto> Lines, IReadOnlyList<BookLine> Candidates, decimal UnmatchedStatement, decimal UnmatchedBook);
+    StatementSummaryDto Summary, IReadOnlyList<StatementLineDto> Lines, IReadOnlyList<BookLine> Candidates, decimal UnmatchedStatement, decimal UnmatchedBook, BalanceCheckDto? Check = null);
 
 public sealed record ImportStatementResult(int Lines, decimal Net, IReadOnlyList<ImportProblem> Problems, bool Saved, int? StatementId);
 
@@ -77,7 +90,25 @@ public sealed class StatementViews(IBookLines book, IReadRepository<BankAccount>
             l.MatchedLineId is { } id ? matched.GetValueOrDefault(id) : null, l.PendingEntryId, suggested.TryGetValue(l.LineNumber, out var pick) ? pick : null)).ToList();
 
         return new StatementDetailDto(StatementSummaryDto.Of(statement), lines, candidates,
-            statement.Lines.Where(l => l.MatchedLineId is null).Sum(l => l.Amount), candidates.Sum(c => c.Amount));
+            statement.Lines.Where(l => l.MatchedLineId is null).Sum(l => l.Amount), candidates.Sum(c => c.Amount), await CheckAsync(statement, bank, ct));
+    }
+
+    /// <summary>The balance check, when the statement has a closing balance. Every ledger line up to the statement's last day that no statement line holds counts, older ones too.</summary>
+    internal async Task<BalanceCheckDto?> CheckAsync(BankStatement statement, BankAccount bank, CancellationToken ct)
+    {
+        if (statement.ClosingBalance is not { } closing) return null;
+        var date = statement.ToDate;
+        var ledger = await book.BalanceAsync(statement.CompanyCode, bank.AccountCode, date, ct);
+        var unmatchedBook = await book.UnmatchedAsync(statement.CompanyCode, bank.AccountCode, DateOnly.MinValue, date, ct);
+        var open = statement.Lines.Where(l => l.MatchedLineId is null).ToList();
+        return Balance(date, ledger, closing, unmatchedBook, open);
+    }
+
+    internal static BalanceCheckDto Balance(DateOnly date, decimal book, decimal closing, IReadOnlyList<BookLine> unmatchedBook, IReadOnlyList<StatementLine> unmatchedStatement)
+    {
+        var (ub, us) = (unmatchedBook.Sum(b => b.Amount), unmatchedStatement.Sum(l => l.Amount));
+        var (adjustedBook, adjustedStatement) = (book + us, closing + ub);
+        return new BalanceCheckDto(date, book, closing, ub, unmatchedBook.Count, us, unmatchedStatement.Count, adjustedBook, adjustedStatement, adjustedBook - adjustedStatement, adjustedBook == adjustedStatement);
     }
 
     private async Task<bool> Taken(string company, int journalLineId, CancellationToken ct) =>
@@ -123,7 +154,9 @@ public sealed class GetStatementHandler(IReadRepository<BankStatement> statement
 }
 
 /// <param name="Preview">Check the file and report, saving nothing.</param>
-public sealed record ImportStatementCommand(string Company, string BankAccount, string FileName, byte[] File, bool Preview) : ICommand<Result<ImportStatementResult>>;
+/// <param name="OpeningBalance">The bank's balance before the first line (optional).</param>
+/// <param name="ClosingBalance">The bank's balance after the last line (optional); with the opening one it must agree with the lines.</param>
+public sealed record ImportStatementCommand(string Company, string BankAccount, string FileName, byte[] File, bool Preview, decimal? OpeningBalance = null, decimal? ClosingBalance = null) : ICommand<Result<ImportStatementResult>>;
 
 public sealed class ImportStatementHandler(
     IRepository<BankStatement> statements, IReadRepository<BankAccount> banks, CompanyDirectory companies, IAccessScopes access, TimeProvider clock)
@@ -150,9 +183,11 @@ public sealed class ImportStatementHandler(
             return Result<ImportStatementResult>.Conflict($"This file was imported already (statement {same.Id}).");
 
         var net = lines.Sum(l => l.Amount);
+        if (command.OpeningBalance is { } o && command.ClosingBalance is { } c && o + net != c)
+            return Result<ImportStatementResult>.Invalid(new ValidationError("closingBalance", $"The opening balance {o:0.00} and the lines ({net:0.00}) make {o + net:0.00}, not the closing balance {c:0.00}."));
         if (command.Preview || problems.Count > 0) return new ImportStatementResult(lines.Count, net, problems, false, null);
 
-        var statement = BankStatement.Create(company, bank.Code, command.FileName, hash, lines, access.UserId, clock.GetUtcNow());
+        var statement = BankStatement.Create(company, bank.Code, command.FileName, hash, lines, access.UserId, clock.GetUtcNow(), command.OpeningBalance, command.ClosingBalance);
         await statements.AddAsync(statement, ct);
         return new ImportStatementResult(lines.Count, net, problems, true, statement.Id);
     }
@@ -248,6 +283,23 @@ public sealed class EntryFromLineHandler(
         await entries.AddAsync(entry, ct);
 
         statement.Pending(command.Line, entry.Id);
+        await statements.UpdateAsync(statement, ct);
+        return await views.BuildAsync(statement, ct);
+    }
+}
+
+public sealed record SetBalancesCommand(string Company, int Id, int Version, decimal? OpeningBalance, decimal? ClosingBalance) : ICommand<Result<StatementDetailDto>>;
+
+/// <summary>Types or corrects the statement's opening and closing balances. Both given, they must agree with the lines.</summary>
+public sealed class SetBalancesHandler(IRepository<BankStatement> statements, StatementViews views) : ICommandHandler<SetBalancesCommand, Result<StatementDetailDto>>
+{
+    public async ValueTask<Result<StatementDetailDto>> Handle(SetBalancesCommand command, CancellationToken ct)
+    {
+        if (await statements.FirstOrDefaultAsync(new StatementSpec(command.Company.ToUpperInvariant(), command.Id), ct) is not { } statement)
+            return Result<StatementDetailDto>.NotFound("There is no such statement.");
+        if (statement.Version != command.Version) return Result<StatementDetailDto>.Conflict(Stale.Message("The statement"));
+
+        statement.SetBalances(command.OpeningBalance, command.ClosingBalance);
         await statements.UpdateAsync(statement, ct);
         return await views.BuildAsync(statement, ct);
     }

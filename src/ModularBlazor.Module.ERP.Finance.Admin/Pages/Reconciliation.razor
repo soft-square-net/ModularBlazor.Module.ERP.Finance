@@ -31,6 +31,9 @@
             <InputFile id="fn-file" accept=".xlsx,.csv" OnChange="CheckFileAsync" />
           </label>
           <p class="mud-typography mud-typography-body2 fn-muted">@L["Columns: Date, Description, Reference, and Amount or Debit and Credit. As on the bank's statement, Debit is money out and Credit is money in."]</p>
+          <label class="fn-field">@L["Opening balance"]<input id="fn-opening" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_opening" /></label>
+          <label class="fn-field">@L["Closing balance"]<input id="fn-closing" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_closing" /></label>
+          <p class="mud-typography mud-typography-body2 fn-muted">@L["The balances are the bank's, before the first line and after the last. Both are optional; with them the screen shows whether the books agree with the bank."]</p>
           @if (_preview is not null)
           {
             @foreach (var p in _preview.Problems)
@@ -89,6 +92,35 @@
       <p class="mud-typography mud-typography-body2 fn-muted fn-difference">
         @L["Not matched: {0} on the statement, {1} in the ledger.", ReportSelection.Amount(_detail.UnmatchedStatement), ReportSelection.Amount(_detail.UnmatchedBook)]
       </p>
+      @if (_detail.Check is { } check)
+      {
+        <div id="fn-check" class="fn-check" data-reconciled="@(check.Reconciled ? "yes" : "no")">
+          <dl>
+            <div><dt>@L["Ledger balance"] <bdi dir="ltr">@ReportSelection.Iso(check.Date)</bdi></dt><dd id="fn-check-book">@Money(check.BookBalance)</dd></div>
+            <div><dt>@L["Plus statement lines not in the ledger"]</dt><dd>@Money(check.UnmatchedStatement)</dd></div>
+            <div><dt>@L["Statement closing balance"]</dt><dd id="fn-check-statement">@Money(check.StatementBalance)</dd></div>
+            <div><dt>@L["Plus ledger lines not on the statement"]</dt><dd>@Money(check.UnmatchedBook)</dd></div>
+            <div><dt>@L["Difference"]</dt><dd id="fn-check-difference">@Money(check.Difference)</dd></div>
+          </dl>
+          @if (check.Reconciled)
+          {
+            <p class="mud-typography mud-typography-body2 fn-ok" id="fn-check-ok">@L["The books agree with the bank."]</p>
+          }
+          else
+          {
+            <p class="mud-typography mud-typography-body2 fn-error" id="fn-check-off" role="alert">@L["The books and the bank differ by {0}: look for a missing entry or a wrong opening balance.", ReportSelection.Amount(check.Difference)]</p>
+          }
+        </div>
+      }
+      else
+      {
+        <p class="mud-typography mud-typography-body2 fn-muted" id="fn-check-none">@L["This statement has no closing balance, so there is nothing to check against the books."]</p>
+      }
+      <div class="fn-balances">
+        <label class="fn-field">@L["Opening balance"]<input id="fn-set-opening" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_setOpening" /></label>
+        <label class="fn-field">@L["Closing balance"]<input id="fn-set-closing" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_setClosing" /></label>
+        <button type="button" id="fn-balances-save" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@Busy" @onclick="SaveBalancesAsync">@L["Save balances"]</button>
+      </div>
       <div class="fn-scroll">
         <table class="fn-table">
           <thead>
@@ -161,6 +193,7 @@
   private StatementDetailDto? _detail;
   private ImportStatementResult? _preview;
   private byte[] _content = [];
+  private decimal? _opening, _closing, _setOpening, _setClosing;
   private string _fileName = "";
   private readonly Dictionary<int, string> _picks = [];
   private readonly Dictionary<int, string> _accounts = [];
@@ -218,7 +251,7 @@
       using var buffer = new MemoryStream();
       await using (var stream = e.File.OpenReadStream(MaxFileBytes)) await stream.CopyToAsync(buffer);
       (_content, _fileName) = (buffer.ToArray(), e.File.Name);
-      _preview = await Api.ImportStatementAsync(_company, new StatementImportRequest { BankAccount = _bank, FileName = _fileName, Content = _content, Preview = true });
+      _preview = await Api.ImportStatementAsync(_company, new StatementImportRequest { BankAccount = _bank, FileName = _fileName, Content = _content, Preview = true, OpeningBalance = _opening, ClosingBalance = _closing });
     });
   }
 
@@ -226,11 +259,13 @@
   {
     await RunAsync(async () =>
     {
-      var result = await Api.ImportStatementAsync(_company, new StatementImportRequest { BankAccount = _bank, FileName = _fileName, Content = _content, Preview = false });
+      var result = await Api.ImportStatementAsync(_company, new StatementImportRequest { BankAccount = _bank, FileName = _fileName, Content = _content, Preview = false, OpeningBalance = _opening, ClosingBalance = _closing });
       if (!result.Saved) { _preview = result; return; }
       _preview = null;
+      (_opening, _closing) = (null, null);
       await MudTail.ToastAsync(L["{0} lines imported.", result.Lines], "success");
       if (result.StatementId is { } id) _detail = await Api.GetStatementAsync(_company, id);
+      ShowBalances();
     }, then: LoadAsync);
   }
 
@@ -239,6 +274,16 @@
     _picks.Clear();
     _accounts.Clear();
     _detail = await Api.GetStatementAsync(_company, id);
+    ShowBalances();
+  }, then: LoadAsync);
+
+  private void ShowBalances() => (_setOpening, _setClosing) = (_detail?.Summary.OpeningBalance, _detail?.Summary.ClosingBalance);
+
+  private Task SaveBalancesAsync() => RunAsync(async () =>
+  {
+    _detail = await Api.SetStatementBalancesAsync(_company, _detail!.Summary.Id, new BalancesRequest { Version = _detail.Summary.Version, OpeningBalance = _setOpening, ClosingBalance = _setClosing });
+    ShowBalances();
+    await MudTail.ToastAsync(L["Saved."], "success");
   }, then: LoadAsync);
 
   private Task DeleteAsync(StatementSummaryDto s) => RunAsync(async () =>

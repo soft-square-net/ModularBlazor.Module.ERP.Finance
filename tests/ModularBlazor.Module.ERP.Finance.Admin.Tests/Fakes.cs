@@ -45,6 +45,9 @@ public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
 
+    /// <summary>The body of each request that had one, by "METHOD path" (the last one wins).</summary>
+    public Dictionary<string, string> Bodies { get; } = [];
+
     public Dictionary<string, string> Answers { get; } = new()
     {
         ["/api/erp-masterdata/companies"] = """
@@ -53,11 +56,12 @@ public sealed class FakeApi : HttpMessageHandler
         ["/api/erp-finance/accounts/HQ"] = "[]",
     };
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
         Calls.Add((request.Method.Method, path));
-        return Task.FromResult(Answers.TryGetValue(path, out var json)
+        if (request.Content is not null) Bodies[request.Method.Method + " " + path] = await request.Content.ReadAsStringAsync(cancellationToken);
+        return (Answers.TryGetValue(path, out var json)
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
     }

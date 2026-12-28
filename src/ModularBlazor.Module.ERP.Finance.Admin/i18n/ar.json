@@ -318,5 +318,16 @@
   "ETA: {0}": "مصلحة الضرائب: {0}",
   "ETA valid": "صالحة",
   "ETA rejected": "مرفوضة",
-  "ETA cancelled": "ملغاة"
+  "ETA cancelled": "ملغاة",
+  "Closing balance": "رصيد الإقفال",
+  "The balances are the bank's, before the first line and after the last. Both are optional; with them the screen shows whether the books agree with the bank.": "الأرصدة هي أرصدة البنك قبل أول سطر وبعد آخر سطر. كلاهما اختياري؛ ومعهما تُظهر الشاشة هل الدفاتر متفقة مع البنك.",
+  "Ledger balance": "رصيد الدفاتر",
+  "Plus statement lines not in the ledger": "يضاف: سطور الكشف غير الموجودة في الدفاتر",
+  "Statement closing balance": "رصيد إقفال الكشف",
+  "Plus ledger lines not on the statement": "يضاف: سطور الدفاتر غير الموجودة في الكشف",
+  "Difference": "الفرق",
+  "The books agree with the bank.": "الدفاتر متفقة مع البنك.",
+  "The books and the bank differ by {0}: look for a missing entry or a wrong opening balance.": "الدفاتر والبنك مختلفان بمقدار {0}: ابحث عن قيد ناقص أو رصيد افتتاحي خاطئ.",
+  "This statement has no closing balance, so there is nothing to check against the books.": "ليس لهذا الكشف رصيد إقفال، فلا شيء يُقارن بالدفاتر.",
+  "Save balances": "حفظ الأرصدة"
 }

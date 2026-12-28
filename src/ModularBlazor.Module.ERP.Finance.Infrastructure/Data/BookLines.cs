@@ -25,6 +25,10 @@ public sealed class BookLines(FinanceDbContext context) : IBookLines
         return [.. rows.Select(ToLine)];
     }
 
+    public async Task<decimal> BalanceAsync(string company, string accountCode, DateOnly to, CancellationToken ct) =>
+        await context.JournalEntries.AsNoTracking().Where(e => e.CompanyCode == company && e.Status == EntryStatus.Posted && e.Date <= to)
+            .SelectMany(e => e.Lines).Where(l => l.AccountCode == accountCode).SumAsync(l => (decimal?)(l.Debit - l.Credit), ct) ?? 0m;
+
     public async Task<IReadOnlyDictionary<int, BookLine>> FindAsync(string company, IReadOnlyCollection<int> lineIds, CancellationToken ct) =>
         lineIds.Count == 0
             ? new Dictionary<int, BookLine>()

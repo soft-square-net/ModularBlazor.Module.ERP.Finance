@@ -318,5 +318,16 @@
   "ETA: {0}": "ETA: {0}",
   "ETA valid": "valid",
   "ETA rejected": "rejected",
-  "ETA cancelled": "cancelled"
+  "ETA cancelled": "cancelled",
+  "Closing balance": "Closing balance",
+  "The balances are the bank's, before the first line and after the last. Both are optional; with them the screen shows whether the books agree with the bank.": "The balances are the bank's, before the first line and after the last. Both are optional; with them the screen shows whether the books agree with the bank.",
+  "Ledger balance": "Ledger balance",
+  "Plus statement lines not in the ledger": "Plus statement lines not in the ledger",
+  "Statement closing balance": "Statement closing balance",
+  "Plus ledger lines not on the statement": "Plus ledger lines not on the statement",
+  "Difference": "Difference",
+  "The books agree with the bank.": "The books agree with the bank.",
+  "The books and the bank differ by {0}: look for a missing entry or a wrong opening balance.": "The books and the bank differ by {0}: look for a missing entry or a wrong opening balance.",
+  "This statement has no closing balance, so there is nothing to check against the books.": "This statement has no closing balance, so there is nothing to check against the books.",
+  "Save balances": "Save balances"
 }

@@ -2,6 +2,7 @@ using System.Text;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.SharedKernel;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
@@ -14,10 +15,10 @@ public sealed partial class TreasuryTests
 {
     private const string Statement = "Date,Description,Reference,Debit,Credit\n2027-03-16,Transfer Nile Trading,R1,,50.00\n2027-03-17,Bank fee,,5.00,\n";
 
-    private async Task<Result<ImportStatementResult>> ImportAsync(string tenant, string csv, bool preview = false, string bank = "CIB")
+    private async Task<Result<ImportStatementResult>> ImportAsync(string tenant, string csv, bool preview = false, string bank = "CIB", decimal? opening = null, decimal? closing = null)
     {
         await using var context = database.For(tenant);
-        return await new Books(context, "mona").ImportStatement.Handle(new ImportStatementCommand("HQ", bank, "march.csv", Encoding.UTF8.GetBytes(csv), preview), Ct);
+        return await new Books(context, "mona").ImportStatement.Handle(new ImportStatementCommand("HQ", bank, "march.csv", Encoding.UTF8.GetBytes(csv), preview, opening, closing), Ct);
     }
 
     private async Task<StatementDetailDto> OpenStatementAsync(string tenant, int id)
@@ -56,6 +57,31 @@ public sealed partial class TreasuryTests
         statement.Lines.Select(l => (l.Amount, l.Reference, l.Status)).ShouldBe([(50m, "R1", "open"), (-5m, null, "open")]);
 
         (await ImportAsync("import", Statement)).Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task ABalanceCheckComparesTheBooksWithTheBankAndNamesWhatIsLeftOver()
+    {
+        await SeedBookAsync("balance");
+        (await ImportAsync("balance", Statement, opening: 0m, closing: 99m)).Status.ShouldBe(ResultStatus.Invalid);   // 0 + 45 is not 99
+        (await OpenStatementAsync("balance", (await ImportAsync("balance", Statement)).Value.StatementId!.Value)).Check.ShouldBeNull();   // no balance, no check
+
+        // The bank said 1000 before these lines; the books know nothing of it, so 1000 stays unexplained.
+        var id = (await ImportAsync("balance", "Date,Description,Amount\n2027-03-16,Transfer,50\n2027-03-17,Fee,-5\n", opening: 1000m, closing: 1045m)).Value.StatementId!.Value;
+        var statement = await OpenStatementAsync("balance", id);
+        var check = statement.Check!;
+        (check.Date, check.BookBalance, check.StatementBalance, check.UnmatchedBook, check.UnmatchedStatement, check.Difference, check.Reconciled)
+            .ShouldBe((new DateOnly(2027, 3, 17), 50m, 1045m, 50m, 45m, -1000m, false));
+        (statement.Summary.OpeningBalance, statement.Summary.ClosingBalance).ShouldBe((1000m, 1045m));
+
+        // Corrected to what the books agree with, and it stays reconciled as lines are matched.
+        await using var context = database.For("balance");
+        var fixedUp = await new Books(context, "mona").SetBalances.Handle(new SetBalancesCommand("HQ", id, statement.Summary.Version, 0m, 45m), Ct);
+        fixedUp.IsSuccess.ShouldBeTrue(Why(fixedUp));
+        fixedUp.Value.Check!.Reconciled.ShouldBeTrue();
+        var matched = await new Books(context, "mona").MatchLine.Handle(new MatchLineCommand("HQ", id, 1, fixedUp.Value.Summary.Version, fixedUp.Value.Lines[0].SuggestedLineId!.Value), Ct);
+        (matched.Value.Check!.UnmatchedBook, matched.Value.Check.UnmatchedStatement, matched.Value.Check.Difference, matched.Value.Check.Reconciled).ShouldBe((0m, -5m, 0m, true));
+        (await Should.ThrowAsync<DomainException>(async () => await new Books(context, "mona").SetBalances.Handle(new SetBalancesCommand("HQ", id, matched.Value.Summary.Version, 0m, 46m), Ct))).Message.ShouldContain("45.00");
     }
 
     [Fact]
