@@ -249,6 +249,30 @@ public sealed class UnmatchLineHandler(IRepository<BankStatement> statements, St
     }
 }
 
+/// <summary>The draft entry of a statement line that has no match: the bank on one side, the other account on the other.</summary>
+internal static class StatementEntries
+{
+    /// <summary>Why the account cannot take such an entry, or null when it can.</summary>
+    public static string? Wrong(IReadOnlyList<Account> chart, BankAccount bank, string code)
+    {
+        var other = chart.FirstOrDefault(a => a.Code == code);
+        if (other is null) return $"There is no account {code}.";
+        return other.IsGroup || !other.IsActive || other.Control != AccountControl.None || code == bank.AccountCode
+            ? $"{code} cannot take this entry: choose an active posting account that is not a control account or the bank itself." : null;
+    }
+
+    public static JournalEntry Draft(string company, string currency, StatementLine line, BankAccount bank, string code, string text, string? user)
+    {
+        var amount = Math.Abs(line.Amount);
+        var moneyIn = line.Amount > 0;
+        return JournalEntry.Create(company, currency, line.Date, text,
+        [
+            new LineInput(bank.AccountCode, text, moneyIn ? amount : null, moneyIn ? null : amount),
+            new LineInput(code, text, moneyIn ? null : amount, moneyIn ? amount : null)
+        ], user);
+    }
+}
+
 /// <summary>Makes a draft entry from a statement line (a bank fee, interest): the bank on one side, the chosen account on the other.</summary>
 public sealed record EntryFromLineCommand(string Company, int Id, int Line, int Version, string Account, string? Description) : ICommand<Result<StatementDetailDto>>;
 
@@ -271,22 +295,14 @@ public sealed class EntryFromLineHandler(
         var bank = await banks.FirstOrDefaultAsync(new BankAccountSpec(company, statement.BankAccountCode), ct);
         if (bank is null) return Result<StatementDetailDto>.NotFound($"There is no bank account {statement.BankAccountCode}.");
         var code = command.Account?.Trim().ToUpperInvariant() ?? "";
-        var other = (await accounts.ListAsync(new ChartSpec(company), ct)).FirstOrDefault(a => a.Code == code);
-        if (other is null) return Result<StatementDetailDto>.Invalid(new ValidationError("account", $"There is no account {code}."));
-        if (other.IsGroup || !other.IsActive || other.Control != AccountControl.None || code == bank.AccountCode)
-            return Result<StatementDetailDto>.Invalid(new ValidationError("account", $"{code} cannot take this entry: choose an active posting account that is not a control account or the bank itself."));
+        if (StatementEntries.Wrong(await accounts.ListAsync(new ChartSpec(company), ct), bank, code) is { } wrong)
+            return Result<StatementDetailDto>.Invalid(new ValidationError("account", wrong));
 
         var found = await companies.FindAsync(company, ct);
         if (!found.IsSuccess) return found.As<Core.CompanyAggregate.CompanyCopy, StatementDetailDto>();
 
         var text = string.IsNullOrWhiteSpace(command.Description) ? line.Description : command.Description.Trim();
-        var amount = Math.Abs(line.Amount);
-        var moneyIn = line.Amount > 0;
-        var entry = JournalEntry.Create(company, found.Value.BaseCurrency, line.Date, text,
-        [
-            new LineInput(bank.AccountCode, text, moneyIn ? amount : null, moneyIn ? null : amount),
-            new LineInput(code, text, moneyIn ? null : amount, moneyIn ? amount : null)
-        ], access.UserId);
+        var entry = StatementEntries.Draft(company, found.Value.BaseCurrency, line, bank, code, text, access.UserId);
         await entries.AddAsync(entry, ct);
 
         statement.Pending(command.Line, entry.Id);
@@ -325,5 +341,122 @@ public sealed class DeleteStatementHandler(IRepository<BankStatement> statements
 
         await statements.DeleteAsync(statement, ct);
         return Result.Success();
+    }
+}
+
+public sealed record MatchSuggestedCommand(string Company, int Id, int Version) : ICommand<Result<StatementDetailDto>>;
+
+/// <summary>Matches every line to the ledger line the screen proposes (the same amount within a few days, each ledger line once). Nothing else is touched.</summary>
+public sealed class MatchSuggestedHandler(IRepository<BankStatement> statements, StatementViews views, IAccessScopes access, TimeProvider clock)
+    : ICommandHandler<MatchSuggestedCommand, Result<StatementDetailDto>>
+{
+    public async ValueTask<Result<StatementDetailDto>> Handle(MatchSuggestedCommand command, CancellationToken ct)
+    {
+        if (await statements.FirstOrDefaultAsync(new StatementSpec(command.Company.ToUpperInvariant(), command.Id), ct) is not { } statement)
+            return Result<StatementDetailDto>.NotFound("There is no such statement.");
+        if (statement.Version != command.Version) return Result<StatementDetailDto>.Conflict(Stale.Message("The statement"));
+
+        var shown = await views.BuildAsync(statement, ct);
+        if (!shown.IsSuccess) return shown;
+        foreach (var line in shown.Value.Lines.Where(l => l.Status == "open" && l.SuggestedLineId is not null))
+            statement.Match(line.LineNumber, line.SuggestedLineId!.Value, access.UserId, clock.GetUtcNow());
+        await statements.UpdateAsync(statement, ct);
+        return await views.BuildAsync(statement, ct);
+    }
+}
+
+public sealed record BankRuleDto(int Id, string BankAccountCode, string Contains, RuleDirection Direction, string AccountCode, string? Description, int Version)
+{
+    public static BankRuleDto From(BankRule r) => new(r.Id, r.BankAccountCode, r.Contains, r.Direction, r.AccountCode, r.Description, r.Version);
+}
+
+public sealed record ListBankRulesQuery(string Company, string? BankAccount) : IQuery<Result<IReadOnlyList<BankRuleDto>>>;
+
+public sealed class ListBankRulesHandler(IReadRepository<BankRule> rules) : IQueryHandler<ListBankRulesQuery, Result<IReadOnlyList<BankRuleDto>>>
+{
+    public async ValueTask<Result<IReadOnlyList<BankRuleDto>>> Handle(ListBankRulesQuery query, CancellationToken ct) =>
+        Result<IReadOnlyList<BankRuleDto>>.Success([.. (await rules.ListAsync(new BankRulesSpec(query.Company.ToUpperInvariant(), query.BankAccount?.Trim().ToUpperInvariant()), ct)).Select(BankRuleDto.From)]);
+}
+
+public sealed record SaveBankRuleCommand(string Company, int? Id, int Version, string BankAccount, string Contains, RuleDirection Direction, string Account, string? Description)
+    : ICommand<Result<BankRuleDto>>;
+
+/// <summary>Creates a rule (no <c>Id</c>) or changes one.</summary>
+public sealed class SaveBankRuleHandler(IRepository<BankRule> rules, IReadRepository<BankAccount> banks, IReadRepository<Account> accounts)
+    : ICommandHandler<SaveBankRuleCommand, Result<BankRuleDto>>
+{
+    public async ValueTask<Result<BankRuleDto>> Handle(SaveBankRuleCommand command, CancellationToken ct)
+    {
+        var company = command.Company.ToUpperInvariant();
+        if (await banks.FirstOrDefaultAsync(new BankAccountSpec(company, command.BankAccount.Trim().ToUpperInvariant()), ct) is not { Kind: BankAccountKind.Bank } bank)
+            return Result<BankRuleDto>.NotFound($"There is no bank account {command.BankAccount}.");
+        var code = command.Account?.Trim().ToUpperInvariant() ?? "";
+        if (StatementEntries.Wrong(await accounts.ListAsync(new ChartSpec(company), ct), bank, code) is { } wrong)
+            return Result<BankRuleDto>.Invalid(new ValidationError("account", wrong));
+
+        if (command.Id is null)
+        {
+            var created = BankRule.Create(company, bank.Code, command.Contains, command.Direction, code, command.Description);
+            await rules.AddAsync(created, ct);
+            return BankRuleDto.From(created);
+        }
+        if (await rules.FirstOrDefaultAsync(new BankRuleSpec(company, command.Id.Value), ct) is not { } rule) return Result<BankRuleDto>.NotFound("There is no such rule.");
+        if (rule.Version != command.Version) return Result<BankRuleDto>.Conflict(Stale.Message("The rule"));
+        rule.Update(command.Contains, command.Direction, code, command.Description);
+        await rules.UpdateAsync(rule, ct);
+        return BankRuleDto.From(rule);
+    }
+}
+
+public sealed record DeleteBankRuleCommand(string Company, int Id, int Version) : ICommand<Result>;
+
+public sealed class DeleteBankRuleHandler(IRepository<BankRule> rules) : ICommandHandler<DeleteBankRuleCommand, Result>
+{
+    public async ValueTask<Result> Handle(DeleteBankRuleCommand command, CancellationToken ct)
+    {
+        if (await rules.FirstOrDefaultAsync(new BankRuleSpec(command.Company.ToUpperInvariant(), command.Id), ct) is not { } rule) return Result.NotFound("There is no such rule.");
+        if (rule.Version != command.Version) return Result.Conflict(Stale.Message("The rule"));
+        await rules.DeleteAsync(rule, ct);
+        return Result.Success();
+    }
+}
+
+public sealed record ApplyRulesCommand(string Company, int Id, int Version) : ICommand<Result<StatementDetailDto>>;
+
+/// <summary>
+/// Drafts an entry for each open line (no match, no suggestion, no entry yet) that a bank rule fits, first rule first. A rule whose
+/// account no longer takes entries is skipped. The drafts are in the journal; a line matches by itself once its draft is posted.
+/// </summary>
+public sealed class ApplyRulesHandler(
+    IRepository<BankStatement> statements, IReadRepository<BankAccount> banks, IReadRepository<BankRule> rules, IReadRepository<Account> accounts,
+    IRepository<JournalEntry> entries, CompanyDirectory companies, StatementViews views, IAccessScopes access)
+    : ICommandHandler<ApplyRulesCommand, Result<StatementDetailDto>>
+{
+    public async ValueTask<Result<StatementDetailDto>> Handle(ApplyRulesCommand command, CancellationToken ct)
+    {
+        var company = command.Company.ToUpperInvariant();
+        if (await statements.FirstOrDefaultAsync(new StatementSpec(company, command.Id), ct) is not { } statement)
+            return Result<StatementDetailDto>.NotFound("There is no such statement.");
+        if (statement.Version != command.Version) return Result<StatementDetailDto>.Conflict(Stale.Message("The statement"));
+        if (await banks.FirstOrDefaultAsync(new BankAccountSpec(company, statement.BankAccountCode), ct) is not { } bank)
+            return Result<StatementDetailDto>.NotFound($"There is no bank account {statement.BankAccountCode}.");
+        var found = await companies.FindAsync(company, ct);
+        if (!found.IsSuccess) return found.As<Core.CompanyAggregate.CompanyCopy, StatementDetailDto>();
+
+        var shown = await views.BuildAsync(statement, ct);   // also settles drafts posted since
+        if (!shown.IsSuccess) return shown;
+        var suggested = shown.Value.Lines.Where(l => l.SuggestedLineId is not null).Select(l => l.LineNumber).ToHashSet();
+        var chart = await accounts.ListAsync(new ChartSpec(company), ct);
+        var list = (await rules.ListAsync(new BankRulesSpec(company, bank.Code), ct)).Where(r => StatementEntries.Wrong(chart, bank, r.AccountCode) is null).ToList();
+
+        foreach (var line in statement.Lines.OrderBy(l => l.LineNumber).Where(l => l.MatchedLineId is null && l.PendingEntryId is null && !suggested.Contains(l.LineNumber)))
+        {
+            if (list.FirstOrDefault(r => r.Applies(line)) is not { } rule) continue;
+            var entry = StatementEntries.Draft(company, found.Value.BaseCurrency, line, bank, rule.AccountCode, rule.Description ?? line.Description, access.UserId);
+            await entries.AddAsync(entry, ct);
+            statement.Pending(line.LineNumber, entry.Id);
+        }
+        await statements.UpdateAsync(statement, ct);
+        return await views.BuildAsync(statement, ct);
     }
 }

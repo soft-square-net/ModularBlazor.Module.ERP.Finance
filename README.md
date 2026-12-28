@@ -328,6 +328,13 @@ with what was received) and counts what posted bills claimed.
   on the other, dated as the line). It is posted in the journal as usual, and the line matches by itself the next time the
   statement is opened. The account must be an active posting account, not a control account and not the bank itself.
 - The screen shows what is not matched on each side, so the difference to explain is in front of you.
+- **Match all suggested and bank rules (phase 19, B2):** *Match all suggested* matches every open line to the ledger line the screen
+  proposes (same amount within 5 days, each ledger line once) in one step; nothing else is touched. A **bank rule** belongs to a
+  bank account: a text, a direction (money in, money out, either), an account and an optional entry text
+  (`/erp-finance/reconciliation/{company}/bank-rules`, `reconciliation.write`; the account must be an active posting account, not a
+  control account or the bank itself). *Apply bank rules* drafts an entry for each open line that has no suggestion and no entry
+  yet and that a rule fits (text found in the description or reference, any case; first rule by age wins). The drafts are
+  journal drafts: someone posts them, and each line matches by itself once its entry is posted. Running it twice adds nothing.
 - **Several ledger lines to one statement line (phase 19, B1):** a bank deposit of three receipts is one statement line. Matching
   takes the ledger lines ticked together and refuses unless they add up to the statement line's amount exactly (each must be a
   posted, free line of the bank's account, chosen once). The first is kept as the line's match and the rest in

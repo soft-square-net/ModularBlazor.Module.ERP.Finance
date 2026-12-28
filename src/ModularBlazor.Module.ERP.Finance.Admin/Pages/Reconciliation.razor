@@ -48,6 +48,42 @@
           }
         </div>
 
+        <details class="fn-rules" open="@(_rules.Count > 0)">
+          <summary>@L["Bank rules"] (@_rules.Count)</summary>
+          <p class="mud-typography mud-typography-body2 fn-muted">@L["A rule makes a draft entry for a statement line nobody matches, when the line's text holds the words and goes the right way. The first rule that fits is used."]</p>
+          @if (_rules.Count > 0)
+          {
+            <table class="fn-table fn-rule-table">
+              <thead><tr><th>@L["Text"]</th><th>@L["Direction"]</th><th>@L["Account"]</th><th>@L["Entry text"]</th><th></th></tr></thead>
+              <tbody>
+                @foreach (var rule in _rules)
+                {
+                  <tr data-rule="@rule.Id">
+                    <td dir="auto">@rule.Contains</td>
+                    <td>@DirectionName(rule.Direction)</td>
+                    <td><bdi dir="ltr">@rule.AccountCode</bdi></td>
+                    <td dir="auto">@rule.Description</td>
+                    <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small fn-rule-delete" disabled="@Busy" @onclick="() => DeleteRuleAsync(rule)">@L["Delete"]</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          <div class="fn-rule-form">
+            <label class="fn-field">@L["Text"]<input id="fn-rule-text" class="mud-input-slot" dir="auto" @bind="_ruleText" /></label>
+            <label class="fn-field">@L["Direction"]
+              <select id="fn-rule-direction" class="mud-input-slot" @bind="_ruleDirection">
+                <option value="@RuleDirection.Out">@L["Money out"]</option>
+                <option value="@RuleDirection.In">@L["Money in"]</option>
+                <option value="@RuleDirection.Any">@L["Either"]</option>
+              </select>
+            </label>
+            <label class="fn-field">@L["Account"]<input id="fn-rule-account" class="mud-input-slot" dir="ltr" @bind="_ruleAccount" /></label>
+            <label class="fn-field">@L["Entry text"]<input id="fn-rule-note" class="mud-input-slot" dir="auto" @bind="_ruleNote" /></label>
+            <button type="button" id="fn-rule-add" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || _ruleText.Trim().Length == 0 || _ruleAccount.Trim().Length == 0)" @onclick="AddRuleAsync">@L["Add rule"]</button>
+          </div>
+        </details>
+
         @if (_statements.Count == 0)
         {
           <p class="mud-typography mud-typography-body1">@L["No statements imported for this account."]</p>
@@ -116,6 +152,10 @@
       {
         <p class="mud-typography mud-typography-body2 fn-muted" id="fn-check-none">@L["This statement has no closing balance, so there is nothing to check against the books."]</p>
       }
+      <div class="fn-bulk">
+        <button type="button" id="fn-match-all" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(Busy || !_detail.Lines.Any(l => l.Status == "open" && l.SuggestedLineId is not null))" @onclick="MatchAllAsync">@L["Match all suggested"]</button>
+        <button type="button" id="fn-apply-rules" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || _rules.Count == 0 || !_detail.Lines.Any(l => l.Status == "open"))" @onclick="ApplyRulesAsync">@L["Apply bank rules"]</button>
+      </div>
       <div class="fn-balances">
         <label class="fn-field">@L["Opening balance"]<input id="fn-set-opening" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_setOpening" /></label>
         <label class="fn-field">@L["Closing balance"]<input id="fn-set-closing" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_setClosing" /></label>
@@ -214,6 +254,9 @@
   private StatementDetailDto? _detail;
   private ImportStatementResult? _preview;
   private byte[] _content = [];
+  private List<BankRuleDto> _rules = [];
+  private string _ruleText = "", _ruleAccount = "", _ruleNote = "";
+  private RuleDirection _ruleDirection = RuleDirection.Out;
   private decimal? _opening, _closing, _setOpening, _setClosing;
   private string _fileName = "";
   private readonly Dictionary<int, string> _picks = [];
@@ -267,13 +310,14 @@
 
   private async Task LoadAsync()
   {
-    _statements = [];
+    (_statements, _rules) = ([], []);
     if (_bank.Length == 0) return;
     var (company, bank) = (_company, _bank);
     await RunAsync(async () =>
     {
       var list = await Api.ListStatementsAsync(company, bank);
-      if (company == _company && bank == _bank) _statements = [.. list];
+      var rules = await Api.ListBankRulesAsync(company, bank);
+      if (company == _company && bank == _bank) (_statements, _rules) = ([.. list], [.. rules]);
     });
   }
 
@@ -311,6 +355,30 @@
     _ticks.Clear();
     _detail = await Api.GetStatementAsync(_company, id);
     ShowBalances();
+  }, then: LoadAsync);
+
+  private string DirectionName(RuleDirection d) => d switch { RuleDirection.In => L["Money in"], RuleDirection.Out => L["Money out"], _ => L["Either"] };
+
+  private Task AddRuleAsync() => RunAsync(async () =>
+  {
+    await Api.CreateBankRuleAsync(_company, new RuleRequest { Version = 0, BankAccount = _bank, Contains = _ruleText, Direction = _ruleDirection, Account = _ruleAccount, Description = _ruleNote });
+    (_ruleText, _ruleAccount, _ruleNote) = ("", "", "");
+  }, then: LoadAsync);
+
+  private Task DeleteRuleAsync(BankRuleDto rule) => RunAsync(async () => await Api.DeleteBankRuleAsync(_company, rule.Id, rule.Version), then: LoadAsync);
+
+  private Task MatchAllAsync() => RunAsync(async () =>
+  {
+    var before = _detail!.Lines.Count(l => l.Status == "matched");
+    _detail = await Api.MatchSuggestedAsync(_company, _detail.Summary.Id, new VersionRequest { Version = _detail.Summary.Version });
+    await MudTail.ToastAsync(L["{0} lines matched.", _detail.Lines.Count(l => l.Status == "matched") - before], "success");
+  }, then: LoadAsync);
+
+  private Task ApplyRulesAsync() => RunAsync(async () =>
+  {
+    var before = _detail!.Lines.Count(l => l.Status == "entry-drafted");
+    _detail = await Api.ApplyBankRulesAsync(_company, _detail.Summary.Id, new VersionRequest { Version = _detail.Summary.Version });
+    await MudTail.ToastAsync(L["{0} draft entries made. Post them in the journal and the lines match by themselves.", _detail.Lines.Count(l => l.Status == "entry-drafted") - before], "success");
   }, then: LoadAsync);
 
   private void ShowBalances() => (_setOpening, _setClosing) = (_detail?.Summary.OpeningBalance, _detail?.Summary.ClosingBalance);

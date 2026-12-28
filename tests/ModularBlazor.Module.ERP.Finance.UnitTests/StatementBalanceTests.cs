@@ -67,4 +67,25 @@ public sealed class StatementBalanceTests
         statement.Lines.First().MatchedLineIds.ShouldBeEmpty();
         statement.Lines.First().Extra.ShouldBeEmpty();
     }
+
+    [Theory]
+    [InlineData("bank fee", RuleDirection.Out, -5, "Monthly BANK FEE", true)]
+    [InlineData("bank fee", RuleDirection.In, -5, "Monthly BANK FEE", false)]
+    [InlineData("bank fee", RuleDirection.Any, 5, "bank fee refund", true)]
+    [InlineData("bank fee", RuleDirection.Any, -5, "Transfer", false)]
+    public void ARuleFitsTheTextInAnyCaseAndTheDirectionOfTheLine(string contains, RuleDirection direction, int amount, string description, bool fits)
+    {
+        var rule = BankRule.Create("HQ", "CIB", contains, direction, "5101", null);
+        var line = BankStatement.Create("HQ", "CIB", "f.csv", "h", [new StatementLineInput(Day, description, null, amount)], null, DateTimeOffset.UnixEpoch).Lines.Single();
+
+        rule.Applies(line).ShouldBe(fits);
+    }
+
+    [Fact]
+    public void ARuleNeedsTextAndAKnownDirection()
+    {
+        Should.Throw<DomainException>(() => BankRule.Create("HQ", "CIB", "  ", RuleDirection.Any, "5101", null));
+        Should.Throw<DomainException>(() => BankRule.Create("HQ", "CIB", "fee", (RuleDirection)9, "5101", null));
+        BankRule.Create("HQ", "CIB", " fee ", RuleDirection.Out, "5101", "  ").Contains.ShouldBe("fee");
+    }
 }

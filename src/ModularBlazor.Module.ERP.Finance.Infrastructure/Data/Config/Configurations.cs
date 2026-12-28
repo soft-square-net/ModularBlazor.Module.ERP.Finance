@@ -325,6 +325,21 @@ public sealed class BankAccountConfiguration : IEntityTypeConfiguration<BankAcco
     }
 }
 
+public sealed class BankRuleConfiguration : IEntityTypeConfiguration<BankRule>
+{
+    public void Configure(EntityTypeBuilder<BankRule> rule)
+    {
+        rule.ToTable("bank_rules");
+        rule.Property(r => r.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        rule.Property(r => r.BankAccountCode).HasMaxLength(Rules.AccountCodeMaxLength);
+        rule.Property(r => r.Contains).HasMaxLength(BankRule.ContainsMaxLength);
+        rule.Property(r => r.AccountCode).HasMaxLength(Rules.AccountCodeMaxLength);
+        rule.Property(r => r.Description).HasMaxLength(BankRule.DescriptionMaxLength);
+        rule.Property(r => r.Version).IsConcurrencyToken();
+        rule.HasIndex(r => new { r.TenantId, r.CompanyCode, r.BankAccountCode });
+    }
+}
+
 public sealed class TreasuryDocumentConfiguration : IEntityTypeConfiguration<TreasuryDocument>
 {
     public void Configure(EntityTypeBuilder<TreasuryDocument> document)

@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.SharedKernel;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
 using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
 
@@ -88,6 +89,50 @@ public sealed partial class TreasuryTests
         var undone = await books.UnmatchLine.Handle(new UnmatchLineCommand("HQ", id, 1, matched.Value.Summary.Version), Ct);
         undone.Value.Candidates.Select(c => c.LineId).Order().ShouldBe(both.Order());
         undone.Value.Lines[0].Matches.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task MatchAllSuggestedMatchesOnlyTheProposedPairs()
+    {
+        await SeedBookAsync("all");
+        var id = (await ImportAsync("all", "Date,Description,Amount\n2027-03-16,Transfer,50\n2027-03-17,Unknown,12\n")).Value.StatementId!.Value;
+        var statement = await OpenStatementAsync("all", id);
+        await using var context = database.For("all");
+
+        var done = await new Books(context, "mona").MatchSuggested.Handle(new MatchSuggestedCommand("HQ", id, statement.Summary.Version), Ct);
+
+        done.IsSuccess.ShouldBeTrue(Why(done));
+        done.Value.Lines.Select(l => l.Status).ShouldBe(["matched", "open"]);
+        (await new Books(context, "mona").MatchSuggested.Handle(new MatchSuggestedCommand("HQ", id, 99), Ct)).Status.ShouldBe(ResultStatus.Conflict);   // stale
+    }
+
+    [Fact]
+    public async Task BankRulesDraftEntriesForTheLinesTheyFitAndLeaveTheRestAlone()
+    {
+        await SeedBookAsync("rules");
+        var id = (await ImportAsync("rules", "Date,Description,Amount\n2027-03-16,Transfer,50\n2027-03-17,Monthly BANK FEE,-5\n2027-03-18,Card charge,-3\n2027-03-19,Interest credit,2\n2027-03-20,Mystery,-9\n")).Value.StatementId!.Value;
+        await using (var context = database.For("rules"))
+        {
+            var books = new Books(context, "mona");
+            (await books.SaveRule.Handle(new SaveBankRuleCommand("HQ", null, 0, "CIB", "bank fee", RuleDirection.Out, "5101", "Bank fees"), Ct)).IsSuccess.ShouldBeTrue();
+            (await books.SaveRule.Handle(new SaveBankRuleCommand("HQ", null, 0, "CIB", "interest", RuleDirection.In, "5101", null), Ct)).IsSuccess.ShouldBeTrue();
+            (await books.SaveRule.Handle(new SaveBankRuleCommand("HQ", null, 0, "CIB", "charge", RuleDirection.Any, "5101", null), Ct)).IsSuccess.ShouldBeTrue();
+            (await books.SaveRule.Handle(new SaveBankRuleCommand("HQ", null, 0, "CIB", "x", RuleDirection.Any, "1201", null), Ct)).Status.ShouldBe(ResultStatus.Invalid);   // a control account
+            (await books.SaveRule.Handle(new SaveBankRuleCommand("HQ", null, 0, "CIB", "", RuleDirection.Any, "5101", null), Ct).AsTask().ContinueWith(t => t.Exception is not null)).ShouldBeTrue();   // no text
+        }
+
+        var statement = await OpenStatementAsync("rules", id);
+        await using var applyContext = database.For("rules");
+        var applied = await new Books(applyContext, "mona").ApplyRules.Handle(new ApplyRulesCommand("HQ", id, statement.Summary.Version), Ct);
+
+        applied.IsSuccess.ShouldBeTrue(Why(applied));
+        applied.Value.Lines.Select(l => l.Status).ShouldBe(["open", "entry-drafted", "entry-drafted", "entry-drafted", "open"]);   // the transfer has a suggestion; the mystery fits no rule
+        (await applyContext.JournalEntries.Include(e => e.Lines).Where(e => e.Status == EntryStatus.Draft).ToListAsync(Ct)).Select(e => e.Description).Order().ShouldBe(["Bank fees", "Card charge", "Interest credit"]);
+
+        // Run again: nothing new.
+        var again = await new Books(applyContext, "mona").ApplyRules.Handle(new ApplyRulesCommand("HQ", id, applied.Value.Summary.Version), Ct);
+        again.Value.Lines.Count(l => l.Status == "entry-drafted").ShouldBe(3);
+        (await applyContext.JournalEntries.CountAsync(e => e.Status == EntryStatus.Draft, Ct)).ShouldBe(3);
     }
 
     [Fact]

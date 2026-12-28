@@ -112,4 +112,36 @@ public sealed class ReconciliationPageTests : FinanceTestContext
         Api.Bodies["POST /api/erp-finance/reconciliation/HQ/statements/7/lines/1/match"].ShouldContain("\"moreBookLineIds\":[12]");
         page.FindAll("[role=alert]").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void MatchAllAndTheBankRulesWorkFromTheScreen()
+    {
+        var rule = """{ "id": 3, "bankAccountCode": "CIB", "contains": "bank fee", "direction": "Out", "accountCode": "5101", "description": "Bank fees", "version": 0 }""";
+        Api.Answers["/api/erp-finance/bank-accounts/HQ"] = Banks;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements"] = $"[ {Summary} ]";
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7"] = Detail;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/bank-rules"] = $"[ {rule} ]";
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7/match-suggested"] = Detail.Replace("\"status\": \"open\", \"match\": null, \"pendingEntryId\": null, \"suggestedLineId\": 11", "\"status\": \"matched\", \"match\": null, \"pendingEntryId\": null, \"suggestedLineId\": null");
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7/apply-rules"] = Detail;
+
+        var page = Render<Reconciliation>();
+        page.WaitForAssertion(() => page.Find("#fn-bank"));
+        page.Find("#fn-bank").Change("CIB");
+        page.WaitForAssertion(() => page.Find("tr[data-rule='3']"));
+        page.Find("tr[data-rule='3']").TextContent.ShouldContain("5101");
+        page.Find("tr[data-statement='7'] .fn-open").Click();
+        page.WaitForAssertion(() => page.Find("tr[data-line='1']"));
+
+        page.Find("#fn-rule-add").HasAttribute("disabled").ShouldBeTrue();   // no text or account yet
+        page.Find("#fn-rule-text").Change("interest");
+        page.Find("#fn-rule-account").Change("4201");
+        page.Find("#fn-rule-add").HasAttribute("disabled").ShouldBeFalse();
+
+        page.Find("#fn-apply-rules").Click();
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/erp-finance/reconciliation/HQ/statements/7/apply-rules")));
+        page.Find("#fn-match-all").Click();
+        page.WaitForAssertion(() => page.Find("tr[data-line='1'][data-status='matched']"));
+        page.Find("#fn-match-all").HasAttribute("disabled").ShouldBeTrue();   // nothing suggested any more
+        page.FindAll("[role=alert]").ShouldBeEmpty();
+    }
 }

@@ -1,3 +1,4 @@
+using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
 
 namespace ModularBlazor.Module.ERP.Finance.Web.Endpoints;
@@ -12,6 +13,8 @@ public static class ReconciliationEndpoints
 
     public sealed record VersionRequest(int Version);
 
+    public sealed record RuleRequest(int Version, string BankAccount, string Contains, RuleDirection Direction, string Account, string? Description);
+
     public sealed record EntryRequest(int Version, string Account, string? Description);
 
     public static void Map(IEndpointRouteBuilder group)
@@ -23,6 +26,12 @@ public static class ReconciliationEndpoints
         group.MapPost("/{company}/statements/{id:int}/lines/{line:int}/match", MatchAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_MatchStatementLine");
         group.MapPost("/{company}/statements/{id:int}/lines/{line:int}/unmatch", UnmatchAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_UnmatchStatementLine");
         group.MapPut("/{company}/statements/{id:int}/balances", BalancesAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_SetStatementBalances");
+        group.MapPost("/{company}/statements/{id:int}/match-suggested", MatchSuggestedAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_MatchSuggested");
+        group.MapPost("/{company}/statements/{id:int}/apply-rules", ApplyRulesAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_ApplyBankRules");
+        group.MapGet("/{company}/bank-rules", RulesAsync).RequirePermission(FinancePermissions.ReconciliationRead).WithName("Finance_ListBankRules");
+        group.MapPost("/{company}/bank-rules", CreateRuleAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_CreateBankRule");
+        group.MapPut("/{company}/bank-rules/{id:int}", UpdateRuleAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_UpdateBankRule");
+        group.MapDelete("/{company}/bank-rules/{id:int}", DeleteRuleAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_DeleteBankRule");
         group.MapPost("/{company}/statements/{id:int}/lines/{line:int}/entry", EntryAsync).RequirePermission(FinancePermissions.ReconciliationWrite).WithName("Finance_EntryFromStatementLine");
     }
 
@@ -43,6 +52,24 @@ public static class ReconciliationEndpoints
 
     private static async Task<Results<Ok<StatementDetailDto>, ProblemHttpResult>> UnmatchAsync(string company, int id, int line, VersionRequest b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new UnmatchLineCommand(company, id, line, b.Version), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<StatementDetailDto>, ProblemHttpResult>> MatchSuggestedAsync(string company, int id, VersionRequest b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new MatchSuggestedCommand(company, id, b.Version), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<StatementDetailDto>, ProblemHttpResult>> ApplyRulesAsync(string company, int id, VersionRequest b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new ApplyRulesCommand(company, id, b.Version), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<IReadOnlyList<BankRuleDto>>, ProblemHttpResult>> RulesAsync(string company, ISender sender, CancellationToken ct, string? bankAccount = null) =>
+        (await sender.Send(new ListBankRulesQuery(company, bankAccount), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<BankRuleDto>, ProblemHttpResult>> CreateRuleAsync(string company, RuleRequest b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SaveBankRuleCommand(company, null, 0, b.BankAccount, b.Contains, b.Direction, b.Account, b.Description), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<BankRuleDto>, ProblemHttpResult>> UpdateRuleAsync(string company, int id, RuleRequest b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new SaveBankRuleCommand(company, id, b.Version, b.BankAccount, b.Contains, b.Direction, b.Account, b.Description), ct)).ToOkResult();
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteRuleAsync(string company, int id, int version, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new DeleteBankRuleCommand(company, id, version), ct)).ToNoContentResult();
 
     private static async Task<Results<Ok<StatementDetailDto>, ProblemHttpResult>> BalancesAsync(string company, int id, BalancesRequest b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new SetBalancesCommand(company, id, b.Version, b.OpeningBalance, b.ClosingBalance), ct)).ToOkResult();

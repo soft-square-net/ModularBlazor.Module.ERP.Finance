@@ -42,6 +42,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     public DbSet<SalesOrderCopy> SalesOrders => Set<SalesOrderCopy>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<TreasuryDocument> TreasuryDocuments => Set<TreasuryDocument>();
+    public DbSet<BankRule> BankRules => Set<BankRule>();
     public DbSet<BankStatement> BankStatements => Set<BankStatement>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>

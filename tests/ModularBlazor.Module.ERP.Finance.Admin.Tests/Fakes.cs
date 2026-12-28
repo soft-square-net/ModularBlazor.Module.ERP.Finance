@@ -54,6 +54,7 @@ public sealed class FakeApi : HttpMessageHandler
             [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل" } ]
             """,
         ["/api/erp-finance/accounts/HQ"] = "[]",
+        ["/api/erp-finance/reconciliation/HQ/bank-rules"] = "[]",
     };
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

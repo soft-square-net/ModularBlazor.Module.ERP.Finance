@@ -332,5 +332,18 @@
   "Save balances": "حفظ الأرصدة",
   "Several ledger lines": "عدة سطور من الدفاتر",
   "Chosen: {0} of {1}": "المختار: {0} من {1}",
-  "Match the chosen lines": "مطابقة السطور المختارة"
+  "Match the chosen lines": "مطابقة السطور المختارة",
+  "Bank rules": "قواعد البنك",
+  "A rule makes a draft entry for a statement line nobody matches, when the line's text holds the words and goes the right way. The first rule that fits is used.": "تُنشئ القاعدة قيداً مسودة لسطر كشف لا يطابقه أحد، إذا احتوى نصّه الكلمات وكان اتجاهه صحيحاً. تُستعمل أول قاعدة تنطبق.",
+  "Text": "النص",
+  "Direction": "الاتجاه",
+  "Entry text": "نص القيد",
+  "Money out": "خارج",
+  "Money in": "داخل",
+  "Either": "أيّهما",
+  "Add rule": "إضافة قاعدة",
+  "Match all suggested": "مطابقة كل المقترح",
+  "Apply bank rules": "تطبيق قواعد البنك",
+  "{0} lines matched.": "تمت مطابقة {0} سطر.",
+  "{0} draft entries made. Post them in the journal and the lines match by themselves.": "أُنشئ {0} قيد مسودة. رحّلها من اليومية وتُطابَق السطور تلقائياً."
 }

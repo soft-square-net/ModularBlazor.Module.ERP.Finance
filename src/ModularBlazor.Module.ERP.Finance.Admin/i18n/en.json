@@ -332,5 +332,18 @@
   "Save balances": "Save balances",
   "Several ledger lines": "Several ledger lines",
   "Chosen: {0} of {1}": "Chosen: {0} of {1}",
-  "Match the chosen lines": "Match the chosen lines"
+  "Match the chosen lines": "Match the chosen lines",
+  "Bank rules": "Bank rules",
+  "A rule makes a draft entry for a statement line nobody matches, when the line's text holds the words and goes the right way. The first rule that fits is used.": "A rule makes a draft entry for a statement line nobody matches, when the line's text holds the words and goes the right way. The first rule that fits is used.",
+  "Text": "Text",
+  "Direction": "Direction",
+  "Entry text": "Entry text",
+  "Money out": "Money out",
+  "Money in": "Money in",
+  "Either": "Either",
+  "Add rule": "Add rule",
+  "Match all suggested": "Match all suggested",
+  "Apply bank rules": "Apply bank rules",
+  "{0} lines matched.": "{0} lines matched.",
+  "{0} draft entries made. Post them in the journal and the lines match by themselves.": "{0} draft entries made. Post them in the journal and the lines match by themselves."
 }
