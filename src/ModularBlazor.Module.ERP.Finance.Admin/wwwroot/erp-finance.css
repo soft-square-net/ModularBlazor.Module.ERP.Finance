@@ -89,3 +89,20 @@
 .fn-sheet-uuid { font-size: 0.8em; word-break: break-all; }
 .fn-eta-valid { color: var(--mud-palette-success); }
 .fn-eta-rejected, .fn-eta-cancelled { color: var(--mud-palette-error); }
+.fn-ok { color: var(--mud-palette-success); }
+.fn-check { margin-block: 12px; padding: 12px 16px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); }
+.fn-check[data-reconciled="yes"] { border-color: var(--mud-palette-success); }
+.fn-check[data-reconciled="no"] { border-color: var(--mud-palette-error); }
+.fn-check dl { margin: 0; display: grid; gap: 4px; }
+.fn-check dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.fn-check dt { color: var(--mud-palette-text-secondary); }
+.fn-check dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fn-check dl > div:last-child { border-block-start: 1px solid var(--mud-palette-lines-default); padding-block-start: 4px; font-weight: 600; }
+.fn-signoff, .fn-bulk, .fn-balances, .fn-rule-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-block: 12px; }
+.fn-signoff .fn-field, .fn-balances .fn-field, .fn-rule-form .fn-field { min-inline-size: 180px; }
+.fn-signoff > p { flex-basis: 100%; margin: 0; }
+.fn-rules { margin-block: 12px; }
+.fn-rules summary, .fn-several summary { cursor: pointer; }
+.fn-several { margin-block-start: 6px; }
+.fn-several-line { display: flex; gap: 8px; align-items: center; padding-block: 2px; }
+.fn-matched-line { display: flex; gap: 8px; align-items: baseline; }
