@@ -56,7 +56,7 @@ public sealed partial class SalesTests(PostgreSqlDatabase database) : IClassFixt
         public InvoiceMatching Matching => new(new EfRepository<SalesOrderCopy>(context));
 
         public CreateSalesHandler Create => new(new EfRepository<SalesDocument>(context),
-            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Matching, Access);
+            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Matching, Access, new ModularBlazor.Module.ERP.Finance.UseCases.Currencies.DocumentCurrency(new EfRepository<ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.CurrencyCopy>(context), new EfRepository<ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.RateCopy>(context)));
 
         public ApproveSalesHandler Approve => new(new EfRepository<SalesDocument>(context), Booking, Matching, Access, TimeProvider.System);
 

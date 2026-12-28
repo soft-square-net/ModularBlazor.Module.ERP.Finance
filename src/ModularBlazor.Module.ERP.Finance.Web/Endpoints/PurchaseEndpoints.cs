@@ -8,11 +8,11 @@ public static class PurchaseEndpoints
 {
     public sealed record PurchaseInput(
         PurchaseKind Kind, string? PartyCode, string? SupplierNumber, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference, string? Notes,
-        int? OriginalId, IReadOnlyList<PurchaseLineInput> Lines);
+        int? OriginalId, IReadOnlyList<PurchaseLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null);
 
     public sealed record PurchaseEdit(
         int Version, string? PartyCode, string? SupplierNumber, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference, string? Notes,
-        IReadOnlyList<PurchaseLineInput> Lines);
+        IReadOnlyList<PurchaseLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null);
 
     public sealed record VersionRequest(int Version);
 
@@ -40,11 +40,11 @@ public static class PurchaseEndpoints
 
     private static async Task<Results<Created<PurchaseDto>, ProblemHttpResult>> CreateAsync(string company, PurchaseInput b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CreatePurchaseCommand(company, b.Kind, b.PartyCode, b.SupplierNumber, b.Date, b.DueDate, b.PaymentTermCode, b.Reference, b.Notes,
-            b.OriginalId, b.Lines), ct)).ToCreatedResult(d => $"purchases/{company}/{d.Id}");
+            b.OriginalId, b.Lines, b.ForeignCurrency, b.Rate), ct)).ToCreatedResult(d => $"purchases/{company}/{d.Id}");
 
     private static async Task<Results<Ok<PurchaseDto>, ProblemHttpResult>> UpdateAsync(string company, int id, PurchaseEdit b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new UpdatePurchaseCommand(company, id, b.Version, b.PartyCode, b.SupplierNumber, b.Date, b.DueDate, b.PaymentTermCode, b.Reference,
-            b.Notes, b.Lines), ct)).ToOkResult();
+            b.Notes, b.Lines, b.ForeignCurrency, b.Rate), ct)).ToOkResult();
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(string company, int id, int version, ISender sender, CancellationToken ct) =>
         (await sender.Send(new DeletePurchaseCommand(company, id, version), ct)).ToNoContentResult();

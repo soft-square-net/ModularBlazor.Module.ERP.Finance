@@ -56,9 +56,9 @@ public sealed partial class PurchaseTests(PostgreSqlDatabase database) : IClassF
         public BillMatching Matching => new(new EfRepository<OrderCopy>(context));
 
         public CreatePurchaseHandler Create => new(new EfRepository<PurchaseDocument>(context),
-            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Booking, Matching, Access);
+            new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), Inputs, Booking, Matching, Access, new ModularBlazor.Module.ERP.Finance.UseCases.Currencies.DocumentCurrency(new EfRepository<ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.CurrencyCopy>(context), new EfRepository<ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.RateCopy>(context)));
 
-        public UpdatePurchaseHandler Update => new(new EfRepository<PurchaseDocument>(context), Inputs, Booking, Matching);
+        public UpdatePurchaseHandler Update => new(new EfRepository<PurchaseDocument>(context), Inputs, Booking, Matching, new ModularBlazor.Module.ERP.Finance.UseCases.Currencies.DocumentCurrency(new EfRepository<ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.CurrencyCopy>(context), new EfRepository<ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.RateCopy>(context)));
 
         public ApprovePurchaseHandler Approve => new(new EfRepository<PurchaseDocument>(context), Booking, Matching, Access, TimeProvider.System);
 

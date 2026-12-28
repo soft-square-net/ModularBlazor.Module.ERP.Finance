@@ -135,6 +135,102 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                     b.ToTable("erp_finance_companies", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.CurrencyCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("NVARCHAR2(3)");
+
+                    b.Property<int>("Decimals")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<int>("SourceVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("erp_finance_currencies", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate.RateCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Date")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("NVARCHAR2(3)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("DECIMAL(19,6)");
+
+                    b.Property<bool>("Removed")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<int>("SourceVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("NVARCHAR2(3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "From", "To", "Date")
+                        .IsUnique();
+
+                    b.ToTable("erp_finance_exchange_rates", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate.FiscalYear", b =>
                 {
                     b.Property<int>("Id")
@@ -569,6 +665,26 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                         .HasMaxLength(40)
                         .HasColumnType("NVARCHAR2(40)");
 
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("DECIMAL(19,6)");
+
+                    b.Property<string>("ForeignCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("NVARCHAR2(3)");
+
+                    b.Property<decimal?>("ForeignGrossTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("DECIMAL(19,4)");
+
+                    b.Property<decimal?>("ForeignNetTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("DECIMAL(19,4)");
+
+                    b.Property<decimal?>("ForeignTaxTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("DECIMAL(19,4)");
+
                     b.Property<decimal>("GrossTotal")
                         .HasPrecision(19, 4)
                         .HasColumnType("DECIMAL(19,4)");
@@ -879,6 +995,26 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                     b.Property<string>("EtaUuid")
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("DECIMAL(19,6)");
+
+                    b.Property<string>("ForeignCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("NVARCHAR2(3)");
+
+                    b.Property<decimal?>("ForeignGrossTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("DECIMAL(19,4)");
+
+                    b.Property<decimal?>("ForeignNetTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("DECIMAL(19,4)");
+
+                    b.Property<decimal?>("ForeignTaxTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("DECIMAL(19,4)");
 
                     b.Property<decimal>("GrossTotal")
                         .HasPrecision(19, 4)
@@ -1305,6 +1441,14 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                                 .HasMaxLength(500)
                                 .HasColumnType("NVARCHAR2(500)");
 
+                            b1.Property<decimal?>("ForeignAmount")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<string>("ForeignCurrency")
+                                .HasMaxLength(3)
+                                .HasColumnType("NVARCHAR2(3)");
+
                             b1.Property<int>("JournalEntryId")
                                 .HasColumnType("NUMBER(10)");
 
@@ -1314,6 +1458,10 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                             b1.Property<string>("PartyCode")
                                 .HasMaxLength(20)
                                 .HasColumnType("NVARCHAR2(20)");
+
+                            b1.Property<decimal?>("Rate")
+                                .HasPrecision(19, 6)
+                                .HasColumnType("DECIMAL(19,6)");
 
                             b1.HasKey("Id");
 
@@ -1455,6 +1603,22 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                                 .IsRequired()
                                 .HasMaxLength(20)
                                 .HasColumnType("NVARCHAR2(20)");
+
+                            b1.Property<decimal?>("ForeignNet")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<decimal?>("ForeignTax")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<decimal?>("ForeignTotal")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<decimal?>("ForeignUnitPrice")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
 
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("NUMBER(10)");
@@ -1625,6 +1789,22 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                             b1.Property<decimal>("DiscountPercent")
                                 .HasPrecision(7, 2)
                                 .HasColumnType("DECIMAL(7,2)");
+
+                            b1.Property<decimal?>("ForeignNet")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<decimal?>("ForeignTax")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<decimal?>("ForeignTotal")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
+
+                            b1.Property<decimal?>("ForeignUnitPrice")
+                                .HasPrecision(19, 4)
+                                .HasColumnType("DECIMAL(19,4)");
 
                             b1.Property<string>("ItemCode")
                                 .HasMaxLength(30)

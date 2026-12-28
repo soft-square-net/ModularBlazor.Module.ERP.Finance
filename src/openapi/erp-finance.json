@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance",
     "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
-    "version": "0.9.2"
+    "version": "0.11.0"
   },
   "servers": [
     {
@@ -518,6 +518,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FiscalYearDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/currencies/{company}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ListCurrencies",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CurrencyDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/currencies/{company}/rate": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetRate",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateDto"
                 }
               }
             }
@@ -5279,6 +5359,30 @@
           }
         }
       },
+      "CurrencyDto": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "decimals"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "decimals": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "CustomerBalance": {
         "required": [
           "customer",
@@ -5920,6 +6024,26 @@
               "null",
               "string"
             ]
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foreignAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -5969,6 +6093,26 @@
               "null",
               "string"
             ]
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foreignAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -6521,6 +6665,40 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseLineDto"
             }
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exchangeRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignTax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignGross": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -6588,6 +6766,19 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseLineInput"
             }
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -6662,6 +6853,19 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseLineInput"
             }
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -6771,6 +6975,34 @@
               "null",
               "string"
             ]
+          },
+          "foreignUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignTax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignTotal": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -6955,6 +7187,53 @@
           },
           "supplierNumber": {
             "type": "string"
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foreignGross": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "RateDto": {
+        "required": [
+          "currency",
+          "baseCurrency",
+          "date",
+          "rate",
+          "rateDate",
+          "inverted"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "baseCurrency": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "rateDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "inverted": {
+            "type": "boolean"
           }
         }
       },
@@ -7419,6 +7698,40 @@
               "null",
               "string"
             ]
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exchangeRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignTax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignGross": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7479,6 +7792,19 @@
             "items": {
               "$ref": "#/components/schemas/SalesLineInput"
             }
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7546,6 +7872,19 @@
             "items": {
               "$ref": "#/components/schemas/SalesLineInput"
             }
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7644,6 +7983,34 @@
               "null",
               "string"
             ]
+          },
+          "foreignUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignTax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "foreignTotal": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7926,6 +8293,19 @@
               "null",
               "string"
             ]
+          },
+          "foreignCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foreignGross": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

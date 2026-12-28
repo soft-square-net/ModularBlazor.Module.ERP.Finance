@@ -7,11 +7,11 @@ public static class SalesEndpoints
 {
     public sealed record SalesInput(
         SalesKind Kind, string? PartyCode, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference, string? Notes,
-        int? OriginalId, IReadOnlyList<SalesLineInput> Lines);
+        int? OriginalId, IReadOnlyList<SalesLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null);
 
     public sealed record SalesEdit(
         int Version, string? PartyCode, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference, string? Notes,
-        IReadOnlyList<SalesLineInput> Lines);
+        IReadOnlyList<SalesLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null);
 
     public sealed record VersionRequest(int Version);
 
@@ -54,11 +54,11 @@ public static class SalesEndpoints
 
     private static async Task<Results<Created<SalesDto>, ProblemHttpResult>> CreateAsync(string company, SalesInput b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CreateSalesCommand(company, b.Kind, b.PartyCode, b.Date, b.DueDate, b.PaymentTermCode, b.Reference, b.Notes,
-            b.OriginalId, b.Lines), ct)).ToCreatedResult(d => $"sales/{company}/{d.Id}");
+            b.OriginalId, b.Lines, b.ForeignCurrency, b.Rate), ct)).ToCreatedResult(d => $"sales/{company}/{d.Id}");
 
     private static async Task<Results<Ok<SalesDto>, ProblemHttpResult>> UpdateAsync(string company, int id, SalesEdit b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new UpdateSalesCommand(company, id, b.Version, b.PartyCode, b.Date, b.DueDate, b.PaymentTermCode, b.Reference,
-            b.Notes, b.Lines), ct)).ToOkResult();
+            b.Notes, b.Lines, b.ForeignCurrency, b.Rate), ct)).ToOkResult();
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(string company, int id, int version, ISender sender, CancellationToken ct) =>
         (await sender.Send(new DeleteSalesCommand(company, id, version), ct)).ToNoContentResult();

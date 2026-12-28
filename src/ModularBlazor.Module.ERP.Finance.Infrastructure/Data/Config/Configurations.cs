@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.Finance.Core;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.OrderAggregate;
@@ -40,6 +41,32 @@ public sealed class CompanyCopyConfiguration : IEntityTypeConfiguration<CompanyC
         company.Property(c => c.BaseCurrency).HasMaxLength(3);
         company.Property(c => c.SourceVersion).IsConcurrencyToken();
         company.HasIndex(c => new { c.TenantId, c.Code }).IsUnique();
+    }
+}
+
+public sealed class CurrencyCopyConfiguration : IEntityTypeConfiguration<CurrencyCopy>
+{
+    public void Configure(EntityTypeBuilder<CurrencyCopy> currency)
+    {
+        currency.ToTable("currencies");
+        currency.Property(c => c.Code).HasMaxLength(3);
+        currency.Property(c => c.NameEn).HasMaxLength(Rules.NameMaxLength);
+        currency.Property(c => c.NameAr).HasMaxLength(Rules.NameMaxLength);
+        currency.Property(c => c.SourceVersion).IsConcurrencyToken();
+        currency.HasIndex(c => new { c.TenantId, c.Code }).IsUnique();
+    }
+}
+
+public sealed class RateCopyConfiguration : IEntityTypeConfiguration<RateCopy>
+{
+    public void Configure(EntityTypeBuilder<RateCopy> rate)
+    {
+        rate.ToTable("exchange_rates");
+        rate.Property(r => r.From).HasMaxLength(3);
+        rate.Property(r => r.To).HasMaxLength(3);
+        rate.Property(r => r.Rate).HasPrecision(19, 6);
+        rate.Property(r => r.SourceVersion).IsConcurrencyToken();
+        rate.HasIndex(r => new { r.TenantId, r.From, r.To, r.Date }).IsUnique();
     }
 }
 
@@ -107,6 +134,9 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
             line.Property(l => l.Credit).HasPrecision(19, 4);
             line.Property(l => l.CostCentre).HasMaxLength(JournalEntry.CostCentreMaxLength);
             line.Property(l => l.PartyCode).HasMaxLength(Rules.PartyCodeMaxLength);
+            line.Property(l => l.ForeignCurrency).HasMaxLength(3);
+            line.Property(l => l.ForeignAmount).HasPrecision(19, 4);
+            line.Property(l => l.Rate).HasPrecision(19, 6);
             line.HasIndex(l => l.AccountCode);
             line.HasIndex(l => l.PartyCode);
         });
@@ -173,6 +203,11 @@ public sealed class SalesDocumentConfiguration : IEntityTypeConfiguration<SalesD
         document.Property(d => d.NetTotal).HasPrecision(19, 4);
         document.Property(d => d.TaxTotal).HasPrecision(19, 4);
         document.Property(d => d.GrossTotal).HasPrecision(19, 4);
+        document.Property(d => d.ForeignCurrency).HasMaxLength(3);
+        document.Property(d => d.ExchangeRate).HasPrecision(19, 6);
+        document.Property(d => d.ForeignNetTotal).HasPrecision(19, 4);
+        document.Property(d => d.ForeignTaxTotal).HasPrecision(19, 4);
+        document.Property(d => d.ForeignGrossTotal).HasPrecision(19, 4);
         document.Property(d => d.Version).IsConcurrencyToken();
         document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Date });
         document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.PartyCode });
@@ -195,6 +230,10 @@ public sealed class SalesDocumentConfiguration : IEntityTypeConfiguration<SalesD
             line.Property(l => l.Net).HasPrecision(19, 4);
             line.Property(l => l.Tax).HasPrecision(19, 4);
             line.Property(l => l.Total).HasPrecision(19, 4);
+            line.Property(l => l.ForeignUnitPrice).HasPrecision(19, 4);
+            line.Property(l => l.ForeignNet).HasPrecision(19, 4);
+            line.Property(l => l.ForeignTax).HasPrecision(19, 4);
+            line.Property(l => l.ForeignTotal).HasPrecision(19, 4);
             line.Property(l => l.OrderNumber).HasMaxLength(SalesOrderCopy.NumberMaxLength);
             line.Property(l => l.OrderUnitPrice).HasPrecision(19, 6);
             line.Property(l => l.ItemCode).HasMaxLength(30);
@@ -226,6 +265,11 @@ public sealed class PurchaseDocumentConfiguration : IEntityTypeConfiguration<Pur
         document.Property(d => d.NetTotal).HasPrecision(19, 4);
         document.Property(d => d.TaxTotal).HasPrecision(19, 4);
         document.Property(d => d.GrossTotal).HasPrecision(19, 4);
+        document.Property(d => d.ForeignCurrency).HasMaxLength(3);
+        document.Property(d => d.ExchangeRate).HasPrecision(19, 6);
+        document.Property(d => d.ForeignNetTotal).HasPrecision(19, 4);
+        document.Property(d => d.ForeignTaxTotal).HasPrecision(19, 4);
+        document.Property(d => d.ForeignGrossTotal).HasPrecision(19, 4);
         document.Property(d => d.Version).IsConcurrencyToken();
         document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Date });
         document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.PartyCode });
@@ -250,6 +294,10 @@ public sealed class PurchaseDocumentConfiguration : IEntityTypeConfiguration<Pur
             line.Property(l => l.Net).HasPrecision(19, 4);
             line.Property(l => l.Tax).HasPrecision(19, 4);
             line.Property(l => l.Total).HasPrecision(19, 4);
+            line.Property(l => l.ForeignUnitPrice).HasPrecision(19, 4);
+            line.Property(l => l.ForeignNet).HasPrecision(19, 4);
+            line.Property(l => l.ForeignTax).HasPrecision(19, 4);
+            line.Property(l => l.ForeignTotal).HasPrecision(19, 4);
             line.Property(l => l.OrderNumber).HasMaxLength(OrderCopy.NumberMaxLength);
             line.Property(l => l.OrderUnitPrice).HasPrecision(19, 6);
         });

@@ -1,38 +1,44 @@
 using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
+using ModularBlazor.Module.ERP.Finance.UseCases.Currencies;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 
 public sealed record SalesLineDto(
     int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, string? TaxCode, decimal TaxRate,
-    string RevenueAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice, string? ItemCode = null);
+    string RevenueAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice, string? ItemCode = null,
+    decimal? ForeignUnitPrice = null, decimal? ForeignNet = null, decimal? ForeignTax = null, decimal? ForeignTotal = null);
 
 public sealed record SalesSummaryDto(
     int Id, SalesKind Kind, string? Number, SalesStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
-    string PartyNameAr, string Currency, decimal Net, decimal Tax, decimal Gross, string? OriginalNumber);
+    string PartyNameAr, string Currency, decimal Net, decimal Tax, decimal Gross, string? OriginalNumber, string? ForeignCurrency = null, decimal? ForeignGross = null);
 
 public sealed record SalesDto(
     int Id, SalesKind Kind, string? Number, SalesStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
     string PartyNameAr, string? PartyTaxNumber, string Currency, string? PaymentTermCode, string? Reference, string? Notes,
     int? OriginalId, string? OriginalNumber, decimal Net, decimal Tax, decimal Gross, string? EntryNumber, string? CreatedBy,
     string? ApprovedBy, string? PostedBy, DateTimeOffset? PostedAt, int Version, IReadOnlyList<SalesLineDto> Lines, string? EtaStatus = null, string? EtaUuid = null,
-    string? EtaLongId = null, string? EtaShareUrl = null, string? EtaReasons = null)
+    string? EtaLongId = null, string? EtaShareUrl = null, string? EtaReasons = null,
+    string? ForeignCurrency = null, decimal? ExchangeRate = null, decimal? ForeignNet = null, decimal? ForeignTax = null, decimal? ForeignGross = null)
 {
     public static SalesDto From(SalesDocument d) => new(
         d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode, d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.Currency,
         d.PaymentTermCode, d.Reference, d.Notes, d.OriginalId, d.OriginalNumber, d.NetTotal, d.TaxTotal, d.GrossTotal, d.EntryNumber,
         d.CreatedBy, d.ApprovedBy, d.PostedBy, d.PostedAt, d.Version,
         [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice,
-            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.ItemCode))],
-        d.EtaStatus, d.EtaUuid, d.EtaLongId, d.EtaShareUrl, d.EtaReasons);
+            l.DiscountPercent, l.TaxCode, l.TaxRate, l.RevenueAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.ItemCode,
+            l.ForeignUnitPrice, l.ForeignNet, l.ForeignTax, l.ForeignTotal))],
+        d.EtaStatus, d.EtaUuid, d.EtaLongId, d.EtaShareUrl, d.EtaReasons,
+        d.ForeignCurrency, d.ExchangeRate, d.ForeignNetTotal, d.ForeignTaxTotal, d.ForeignGrossTotal);
 
     public static SalesSummaryDto Summary(SalesDocument d) => new(d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode,
-        d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber);
+        d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber, d.ForeignCurrency, d.ForeignGrossTotal);
 }
 
 public sealed record SalesPageDto(IReadOnlyList<SalesSummaryDto> Items, int Total);
@@ -68,10 +74,10 @@ public sealed class GetSalesHandler(IReadRepository<SalesDocument> documents) : 
 /// <param name="DueDate">Left out, it is worked out from the payment term (the customer's, unless one is given).</param>
 public sealed record CreateSalesCommand(
     string Company, SalesKind Kind, string? PartyCode, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference,
-    string? Notes, int? OriginalId, IReadOnlyList<SalesLineInput> Lines) : ICommand<Result<SalesDto>>;
+    string? Notes, int? OriginalId, IReadOnlyList<SalesLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null) : ICommand<Result<SalesDto>>;
 
 public sealed class CreateSalesHandler(
-    IRepository<SalesDocument> documents, CompanyDirectory companies, SalesInputs inputs, InvoiceMatching matching, IAccessScopes access)
+    IRepository<SalesDocument> documents, CompanyDirectory companies, SalesInputs inputs, InvoiceMatching matching, IAccessScopes access, DocumentCurrency currency)
     : ICommandHandler<CreateSalesCommand, Result<SalesDto>>
 {
     public async ValueTask<Result<SalesDto>> Handle(CreateSalesCommand command, CancellationToken ct)
@@ -83,13 +89,20 @@ public sealed class CreateSalesHandler(
 
         var partyCode = command.PartyCode;
         string? originalNumber = null;
+        ForeignTerms? originalTerms = null;
+        var hasOriginal = false;
         if (command.Kind == SalesKind.CreditNote && command.OriginalId is { } originalId)
         {
             var original = await documents.FirstOrDefaultAsync(new SalesDocumentSpec(company.Code, originalId), ct);
             if (original is null || original.Kind != SalesKind.Invoice || original.Status != SalesStatus.Posted)
                 return Result<SalesDto>.Conflict("A credit note takes back from a posted invoice.");
             (partyCode, originalNumber) = (original.PartyCode, original.Number);
+            hasOriginal = true;
+            originalTerms = original.ForeignCurrency is null ? null : new ForeignTerms(original.ForeignCurrency, original.ExchangeRate!.Value);
         }
+
+        var (terms, refusal) = await currency.ResolveAsync(company.BaseCurrency, command.ForeignCurrency, command.Rate, command.Date, hasOriginal, originalTerms, ct);
+        if (refusal is not null) return Result<SalesDto>.Conflict(refusal);
 
         var prepared = await inputs.PrepareAsync(company.Code, partyCode ?? "", command.Date, command.DueDate, command.PaymentTermCode, command.Lines, ct);
         if (!prepared.IsSuccess) return prepared.As<PreparedSales, SalesDto>();
@@ -99,7 +112,7 @@ public sealed class CreateSalesHandler(
 
         var document = SalesDocument.Create(command.Kind, company.Code, company.BaseCurrency, prepared.Value.Party, command.Date,
             prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference, command.Notes, command.OriginalId, originalNumber,
-            matched.Value, prepared.Value.Rates, access.UserId);
+            matched.Value, prepared.Value.Rates, access.UserId, terms);
         await documents.AddAsync(document, ct);
         return SalesDto.From(document);
     }
@@ -107,9 +120,9 @@ public sealed class CreateSalesHandler(
 
 public sealed record UpdateSalesCommand(
     string Company, int Id, int Version, string? PartyCode, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference,
-    string? Notes, IReadOnlyList<SalesLineInput> Lines) : ICommand<Result<SalesDto>>;
+    string? Notes, IReadOnlyList<SalesLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null) : ICommand<Result<SalesDto>>;
 
-public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, SalesInputs inputs, InvoiceMatching matching) : ICommandHandler<UpdateSalesCommand, Result<SalesDto>>
+public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, SalesInputs inputs, InvoiceMatching matching, DocumentCurrency currency) : ICommandHandler<UpdateSalesCommand, Result<SalesDto>>
 {
     public async ValueTask<Result<SalesDto>> Handle(UpdateSalesCommand command, CancellationToken ct)
     {
@@ -118,6 +131,13 @@ public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, Sal
             return Result<SalesDto>.NotFound("There is no such document.");
         if (document.Version != command.Version) return Result<SalesDto>.Conflict(Stale.Message("The document"));
         if (document.Status != SalesStatus.Draft) return Result<SalesDto>.Conflict($"{document.Number ?? "The document"} is not a draft, so it cannot be changed.");
+
+        SalesDocument? original = null;
+        if (document.Kind == SalesKind.CreditNote && document.OriginalId is { } originalId)
+            original = await documents.FirstOrDefaultAsync(new SalesDocumentSpec(company, originalId), ct);
+        var (terms, refusal) = await currency.ResolveAsync(document.Currency, command.ForeignCurrency, command.Rate, command.Date, document.Kind == SalesKind.CreditNote,
+            original?.ForeignCurrency is null ? null : new ForeignTerms(original.ForeignCurrency, original.ExchangeRate!.Value), ct);
+        if (refusal is not null) return Result<SalesDto>.Conflict(refusal);
 
         // A credit note keeps the customer of its invoice.
         var partyCode = document.Kind == SalesKind.CreditNote ? document.PartyCode : command.PartyCode;
@@ -128,7 +148,7 @@ public sealed class UpdateSalesHandler(IRepository<SalesDocument> documents, Sal
         if (!matched.IsSuccess) return matched.As<IReadOnlyList<SalesLineInput>, SalesDto>();
 
         document.Update(prepared.Value.Party, command.Date, prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference,
-            command.Notes, matched.Value, prepared.Value.Rates);
+            command.Notes, matched.Value, prepared.Value.Rates, terms);
         await documents.UpdateAsync(document, ct);
         return SalesDto.From(document);
     }

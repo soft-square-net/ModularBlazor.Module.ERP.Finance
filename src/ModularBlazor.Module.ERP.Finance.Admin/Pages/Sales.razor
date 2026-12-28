@@ -107,6 +107,16 @@
         }
         <label class="fn-field">@L["Date"]<input id="fn-date" class="mud-input-slot" type="date" @bind="_date" disabled="@(!Editable)" /></label>
         <label class="fn-field">@L["Due date"]<input id="fn-due" class="mud-input-slot" type="date" @bind="_due" disabled="@(!Editable)" /></label>
+        <label class="fn-field">@L["Currency"]
+          <select id="fn-currency" class="mud-input-slot" @onchange="ChooseCurrency" disabled="@(!Editable || _kind != SalesKind.Invoice)">
+            <option value="">@(_companies.FirstOrDefault(c => c.Code == _company)?.BaseCurrency)</option>
+            @foreach (var c in _fxCurrencies) { <option value="@c.Code" selected="@(_fxCurrency == c.Code)">@c.Code</option> }
+          </select>
+        </label>
+        @if (_fxCurrency.Length > 0)
+        {
+          <label class="fn-field">@L["Rate"]<input id="fn-rate" class="mud-input-slot" type="number" step="any" min="0" placeholder="@L["Rate of the day"]" @bind="_fxRate" disabled="@(!Editable || _kind != SalesKind.Invoice)" /></label>
+        }
         <label class="fn-field">@L["Payment term"]<input id="fn-term" class="mud-input-slot" maxlength="20" @bind="_term" disabled="@(!Editable)" /></label>
         <label class="fn-field">@L["Reference"]<input id="fn-reference" class="mud-input-slot" dir="auto" maxlength="100" @bind="_reference" disabled="@(!Editable)" /></label>
         <label class="fn-field fn-grow">@L["Notes"]<input id="fn-notes" class="mud-input-slot" dir="auto" maxlength="500" @bind="_notes" disabled="@(!Editable)" /></label>
@@ -137,6 +147,10 @@
       {
         <p class="mud-typography mud-typography-body2 fn-totals">
           @L["Net"] <bdi dir="ltr">@Money(_doc.Net)</bdi> · @L["Tax"] <bdi dir="ltr">@Money(_doc.Tax)</bdi> · @L["Total"] <bdi dir="ltr">@Money(_doc.Gross) @_doc.Currency</bdi>
+          @if (_doc.ForeignCurrency is not null)
+          {
+            <span id="fn-foreign-total"> · <bdi dir="ltr">@_doc.ForeignGross?.ToString("N2", CultureInfo.InvariantCulture) @_doc.ForeignCurrency</bdi> @@ <bdi dir="ltr">@_doc.ExchangeRate?.ToString("0.######", CultureInfo.InvariantCulture)</bdi></span>
+          }
         </p>
       }
 
@@ -270,6 +284,9 @@
   private DateOnly? _due;
   private string _term = "";
   private string _reference = "";
+  private List<CurrencyDto> _fxCurrencies = [];
+  private string _fxCurrency = "";
+  private decimal? _fxRate;
   private string _notes = "";
   private IReadOnlyList<DocumentLine> _rows = [];
   private MudTailLinesGrid? _grid;
@@ -319,6 +336,7 @@
       await RunAsync(async () =>
       {
         _accounts = [.. await Api.ListAccountsAsync(_company)];
+        _fxCurrencies = [.. await Api.ListCurrenciesAsync(_company)];
         _taxes = [.. await Api.SalesTaxCodesAsync()];
         BuildLists();
         await ListAsync();
@@ -424,6 +442,8 @@
     _due = doc?.DueDate;
     _term = doc?.PaymentTermCode ?? "";
     _reference = doc?.Reference ?? "";
+    _fxCurrency = doc?.ForeignCurrency ?? "";
+    _fxRate = doc?.ExchangeRate;
     _notes = doc?.Notes ?? "";
     _rows = doc is null ? [] : [.. doc.Lines.Select(Row)];
     _key++;
@@ -433,7 +453,7 @@
     new DocumentLine { Id = l.LineNumber.ToString(CultureInfo.InvariantCulture) }
       .With("description", l.Description)
       .With("quantity", l.Quantity.ToString("0.####", CultureInfo.InvariantCulture))
-      .With("price", l.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture))
+      .With("price", (l.ForeignUnitPrice ?? l.UnitPrice).ToString("0.####", CultureInfo.InvariantCulture))
       .With("discount", l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture))
       .With("tax", l.TaxCode)
       .With("account", l.RevenueAccount)
@@ -456,6 +476,12 @@
       OrderLine = int.TryParse(r.Text("orderLine"), NumberStyles.None, CultureInfo.InvariantCulture, out var orderLine) ? orderLine : null
     })
   ];
+
+  private void ChooseCurrency(ChangeEventArgs e)
+  {
+    _fxCurrency = e.Value?.ToString() ?? "";
+    _fxRate = null; // empty: the rate of the document's date, worked out when it is saved
+  }
 
   private void Close() => (_open, _doc) = (false, null);
 
@@ -483,12 +509,14 @@
       ? await Api.CreateSalesAsync(_company, new SalesInput
       {
         Kind = _kind, PartyCode = party, Date = _date, DueDate = _due, PaymentTermCode = term, Reference = _reference, Notes = _notes,
+        ForeignCurrency = _fxCurrency.Length == 0 ? null : _fxCurrency, Rate = _fxCurrency.Length == 0 ? null : _fxRate,
         OriginalId = _kind == SalesKind.CreditNote && _originalId > 0 ? _originalId : null, Lines = lines
       })
       : await Api.UpdateSalesAsync(_company, _doc.Id, new SalesEdit
       {
         Version = _doc.Version, PartyCode = party, Date = _date, DueDate = _due, PaymentTermCode = term, Reference = _reference,
-        Notes = _notes, Lines = lines
+        Notes = _notes, Lines = lines,
+        ForeignCurrency = _fxCurrency.Length == 0 ? null : _fxCurrency, Rate = _fxCurrency.Length == 0 ? null : _fxRate
       });
     // What the server worked out (the due date, the rounding) replaces what was typed.
     Show(_doc, null);

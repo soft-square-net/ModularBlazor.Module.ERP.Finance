@@ -4,6 +4,7 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Infrastructure;
 using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
+using ModularBlazor.Module.ERP.Finance.UseCases.Currencies;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 using ModularBlazor.Module.ERP.Finance.UseCases.Periods;
 using ModularBlazor.Module.ERP.Finance.UseCases.Posting;
@@ -30,6 +31,7 @@ public static class ServiceConfigs
         services.AddScoped<StatementViews>();
         services.AddScoped<CloseChecks>();
         services.AddScoped<RequestProcessor>();
+        services.AddScoped<DocumentCurrency>();
         services.AddScoped<SalesInputs>();
         services.AddScoped<SalesBooking>();
         services.AddScoped<PurchaseInputs>();
@@ -42,6 +44,8 @@ public static class ServiceConfigs
 
         // Integration event handlers, by pattern; the same patterns are the manifest's Subscriptions.
         services.AddIntegrationHandler<CompanyChangedHandler>(FinanceEvents.CompanyChanged);
+        services.AddIntegrationHandler<CurrencyChangedHandler>(FinanceEvents.CurrencyChanged);
+        services.AddIntegrationHandler<ExchangeRateChangedHandler>(FinanceEvents.ExchangeRateChanged);
         services.AddIntegrationHandler<OrderChangedHandler>(FinanceEvents.PurchasingOrderChanged);
         services.AddIntegrationHandler<SalesOrderChangedHandler>(FinanceEvents.SalesOrderChanged);
         services.AddIntegrationHandler<PostingRequestedHandler>(FinanceEvents.PostingRequested);

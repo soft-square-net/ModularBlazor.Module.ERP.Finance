@@ -23,6 +23,16 @@ public static class Rules
 
     public static decimal Money(decimal amount) => decimal.Round(amount, MoneyDecimals, MidpointRounding.AwayFromZero);
 
+    /// <summary>A three-letter currency code, in capitals; empty when it is not one.</summary>
+    public static string Currency(string? code)
+    {
+        var text = code?.Trim().ToUpperInvariant() ?? "";
+        return text.Length == 3 && text.All(char.IsAsciiLetter) ? text : "";
+    }
+
+    /// <summary>The largest rate accepted (a decimal(19,6) column holds it with room to multiply).</summary>
+    public const decimal MaxRate = 999_999_999m;
+
     /// <summary>An account code: English digits, letters, dots or hyphens, upper case.</summary>
     public static string AccountCode(string? code)
     {

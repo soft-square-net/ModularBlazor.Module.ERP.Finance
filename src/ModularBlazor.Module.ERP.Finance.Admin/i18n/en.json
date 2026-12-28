@@ -352,5 +352,17 @@
   "Note (needed when the books and the bank differ)": "Note (needed when the books and the bank differ)",
   "Sign off": "Sign off",
   "Enter the closing balance first.": "Enter the closing balance first.",
-  "The statement is signed off.": "The statement is signed off."
+  "The statement is signed off.": "The statement is signed off.",
+  "Lines in another currency": "Lines in another currency",
+  "Rate": "Rate",
+  "In the company's currency": "In the company's currency",
+  "credit": "credit",
+  "debit": "debit",
+  "Add a line in another currency": "Add a line in another currency",
+  "Save the grid first: adding a line saves the draft as it was last saved.": "Save the grid first: adding a line saves the draft as it was last saved.",
+  "Currency": "Currency",
+  "Choose a currency": "Choose a currency",
+  "Add the line": "Add the line",
+  "There is no rate for this currency on this date; enter one by hand or add it in MasterData.": "There is no rate for this currency on this date; enter one by hand or add it in MasterData.",
+  "Rate of the day": "Rate of the day"
 }

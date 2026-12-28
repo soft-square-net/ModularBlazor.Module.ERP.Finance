@@ -48,6 +48,9 @@ public sealed class FakeApi : HttpMessageHandler
     /// <summary>The body of each request that had one, by "METHOD path" (the last one wins).</summary>
     public Dictionary<string, string> Bodies { get; } = [];
 
+    /// <summary>A status other than 200 for "METHOD path" (a create answers 201).</summary>
+    public Dictionary<string, HttpStatusCode> Statuses { get; } = [];
+
     public Dictionary<string, string> Answers { get; } = new()
     {
         ["/api/erp-masterdata/companies"] = """
@@ -55,6 +58,7 @@ public sealed class FakeApi : HttpMessageHandler
             """,
         ["/api/erp-finance/accounts/HQ"] = "[]",
         ["/api/erp-finance/reconciliation/HQ/bank-rules"] = "[]",
+        ["/api/erp-finance/currencies/HQ"] = "[]",
     };
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -63,7 +67,7 @@ public sealed class FakeApi : HttpMessageHandler
         Calls.Add((request.Method.Method, path));
         if (request.Content is not null) Bodies[request.Method.Method + " " + path] = await request.Content.ReadAsStringAsync(cancellationToken);
         return (Answers.TryGetValue(path, out var json)
-            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
+            ? new HttpResponseMessage(Statuses.GetValueOrDefault(request.Method.Method + " " + path, HttpStatusCode.OK)) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
     }
 }

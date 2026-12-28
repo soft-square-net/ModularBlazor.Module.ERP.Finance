@@ -92,6 +92,64 @@
       <MudTailJournalGrid @key="_key" @ref="_grid" Accounts="_choices" Rows="_rows" Decimals="_decimals"
                           ReadOnly="Posted" Posting="true" OnSave="SaveAsync" OnPost="PostAsync" />
 
+      @if (_entry?.Lines.Any(l => l.ForeignCurrency is not null) == true)
+      {
+        <table class="fn-table fn-foreign-lines">
+          <caption class="fn-muted">@L["Lines in another currency"]</caption>
+          <thead><tr><th>@L["Account"]</th><th>@L["Description"]</th><th>@L["Amount"]</th><th>@L["Rate"]</th><th>@L["In the company's currency"]</th></tr></thead>
+          <tbody>
+            @foreach (var l in _entry!.Lines.Where(l => l.ForeignCurrency is not null))
+            {
+              <tr>
+                <td><bdi dir="ltr">@l.Account</bdi></td>
+                <td>@l.Description</td>
+                <td><bdi dir="ltr">@l.ForeignAmount?.ToString("0.####", CultureInfo.InvariantCulture) @l.ForeignCurrency @(l.Credit > 0 ? L["credit"] : L["debit"])</bdi></td>
+                <td><bdi dir="ltr">@l.Rate?.ToString("0.######", CultureInfo.InvariantCulture)</bdi></td>
+                <td><bdi dir="ltr">@Amount(l.Debit > 0 ? l.Debit : l.Credit)</bdi></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      @if (!Posted && !_reversing && !_opening && _fxCurrencies.Count > 0)
+      {
+        @* Plain markup: MudTail's Journal Entry Grid has no foreign-currency columns, so a line in another currency is added here and saved with the draft. *@
+        <form class="fn-form fn-foreign" @onsubmit="AddForeignLineAsync" @onsubmit:preventDefault>
+          <h3 class="mud-typography mud-typography-h6">@L["Add a line in another currency"]</h3>
+          <p class="mud-typography mud-typography-body2 fn-muted">@L["Save the grid first: adding a line saves the draft as it was last saved."]</p>
+          <label class="fn-field">@L["Currency"]
+            <select id="fn-fx-currency" class="mud-input-slot" @onchange="ChooseFxCurrencyAsync">
+              <option value="">@L["Choose a currency"]</option>
+              @foreach (var c in _fxCurrencies) { <option value="@c.Code" selected="@(_fxCurrency == c.Code)">@c.Code</option> }
+            </select>
+          </label>
+          <label class="fn-field">@L["Account"]
+            <select id="fn-fx-account" class="mud-input-slot" @bind="_fxAccount">
+              <option value="">@L["Choose an account"]</option>
+              @foreach (var a in _choices) { <option value="@a.Code">@a.Code - @a.Name</option> }
+            </select>
+          </label>
+          <label class="fn-field">@L["Side"]
+            <select id="fn-fx-side" class="mud-input-slot" @bind="_fxSide">
+              <option value="debit">@L["debit"]</option>
+              <option value="credit">@L["credit"]</option>
+            </select>
+          </label>
+          <label class="fn-field">@L["Amount"]<input id="fn-fx-amount" class="mud-input-slot" type="number" step="any" min="0" @bind="_fxAmount" @bind:event="oninput" /></label>
+          <label class="fn-field">@L["Rate"]<input id="fn-fx-rate" class="mud-input-slot" type="number" step="any" min="0" @bind="_fxRate" @bind:event="oninput" /></label>
+          <label class="fn-field fn-grow">@L["Description"]<input id="fn-fx-description" class="mud-input-slot" dir="auto" maxlength="500" @bind="_fxDescription" /></label>
+          @if (_fxAmount is > 0 && _fxRate is > 0)
+          {
+            <p id="fn-fx-base" class="mud-typography mud-typography-body2">@L["In the company's currency"]: <bdi dir="ltr">@Amount(Math.Round(_fxAmount.Value * _fxRate.Value, 2, MidpointRounding.AwayFromZero))</bdi></p>
+          }
+          @if (_fxMessage is not null) { <p class="mud-typography mud-typography-body2 fn-error" role="alert">@_fxMessage</p> }
+          <div class="fn-row-actions">
+            <button type="submit" id="fn-fx-add" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _fxCurrency.Length == 0 || _fxAccount.Length == 0 || _fxAmount is not > 0 || _fxRate is not > 0)">@L["Add the line"]</button>
+          </div>
+        </form>
+      }
+
       <div class="fn-row-actions">
         @if (_entry is { Number: null })
         {
@@ -196,6 +254,12 @@
   private bool _confirmDelete;
   private bool _opening;
 
+  // A line in another currency (plain markup beside the grid).
+  private List<CurrencyDto> _fxCurrencies = [];
+  private string _fxCurrency = "", _fxAccount = "", _fxSide = "debit", _fxDescription = "";
+  private decimal? _fxAmount, _fxRate;
+  private string? _fxMessage;
+
   private bool Posted => _entry?.Status == EntryStatus.Posted;
 
   private string Amount(decimal value) => value.ToString("N" + _decimals, CultureInfo.InvariantCulture);
@@ -223,6 +287,7 @@
       await RunAsync(async () =>
       {
         _accounts = [.. await Api.ListAccountsAsync(_company)];
+        _fxCurrencies = [.. await Api.ListCurrenciesAsync(_company)];
         await ListAsync();
       });
     }
@@ -282,11 +347,59 @@
       })
   ];
 
+  private async Task ChooseFxCurrencyAsync(ChangeEventArgs e)
+  {
+    _fxCurrency = e.Value?.ToString() ?? "";
+    _fxMessage = null;
+    _fxRate = null;
+    if (_fxCurrency.Length == 0) return;
+    try { _fxRate = (await Api.GetRateAsync(_company, _fxCurrency, _date)).Rate; }
+    catch (FinanceApiException) { _fxMessage = L["There is no rate for this currency on this date; enter one by hand or add it in MasterData."]; }
+  }
+
+  private async Task AddForeignLineAsync()
+  {
+    if (_fxAmount is not > 0 || _fxRate is not > 0) return;
+    var baseAmount = Math.Round(_fxAmount.Value * _fxRate.Value, 2, MidpointRounding.AwayFromZero);
+    var credit = _fxSide == "credit";
+    List<LineInput> lines = [.. (_entry?.Lines ?? []).Select(l => new LineInput
+    {
+      Account = l.Account, Description = l.Description, Debit = l.Debit == 0 ? null : l.Debit, Credit = l.Credit == 0 ? null : l.Credit,
+      CostCentre = l.CostCentre, PartyCode = l.Party, ForeignCurrency = l.ForeignCurrency, ForeignAmount = l.ForeignAmount, Rate = l.Rate
+    })];
+    lines.Add(new LineInput
+    {
+      Account = _fxAccount, Description = _fxDescription, Debit = credit ? null : baseAmount, Credit = credit ? baseAmount : null,
+      ForeignCurrency = _fxCurrency, ForeignAmount = _fxAmount, Rate = _fxRate
+    });
+    var saved = await RunAsync(async () =>
+    {
+      _entry = _entry is null
+        ? await Api.CreateEntryAsync(_company, new EntryInput { Date = _date, Description = _description, Lines = lines, Opening = false })
+        : await Api.UpdateEntryAsync(_company, _entry.Id, new EntryEdit { Version = _entry.Version, Date = _date, Description = _description, Lines = lines });
+      await ListAsync();
+    });
+    if (!saved) { _fxMessage = Error; return; }
+    (_fxAmount, _fxDescription, _fxMessage) = (null, "", null);
+    Show(_entry);
+  }
+
   private void Close() => (_open, _entry, _reversing) = (false, null, false);
 
   private async Task SaveDraftAsync(IReadOnlyList<JournalLine> lines)
   {
-    List<LineInput> input = [.. lines.Select(l => new LineInput { Account = l.Account, Description = l.Description, Debit = l.Debit, Credit = l.Credit })];
+    // The grid knows nothing of foreign currency: a row that still equals a foreign line of the saved draft keeps its currency, amount and rate.
+    var foreign = (_entry?.Lines ?? []).Where(l => l.ForeignCurrency is not null).ToList();
+    LineInput Row(JournalLine l)
+    {
+      var input = new LineInput { Account = l.Account, Description = l.Description, Debit = l.Debit, Credit = l.Credit };
+      var same = foreign.FirstOrDefault(f => f.Account == l.Account && f.Description == (l.Description ?? "") && f.Debit == (l.Debit ?? 0) && f.Credit == (l.Credit ?? 0));
+      if (same is null) return input;
+      foreign.Remove(same);
+      (input.ForeignCurrency, input.ForeignAmount, input.Rate) = (same.ForeignCurrency, same.ForeignAmount, same.Rate);
+      return input;
+    }
+    List<LineInput> input = [.. lines.Select(Row)];
     _entry = _entry is null
       ? await Api.CreateEntryAsync(_company, new EntryInput { Date = _date, Description = _description, Lines = input, Opening = _opening })
       : await Api.UpdateEntryAsync(_company, _entry.Id, new EntryEdit { Version = _entry.Version, Date = _date, Description = _description, Lines = input });

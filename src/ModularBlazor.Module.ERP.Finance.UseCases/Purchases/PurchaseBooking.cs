@@ -107,7 +107,10 @@ public sealed class PurchaseBooking(IReadRepository<PostingRule> rules, IReadRep
             return new LineInput(account, description, debit ? Math.Abs(amount) : null, debit ? null : Math.Abs(amount), costCentre, party);
         }
 
-        lines.Add(Line(payable.AccountCode, label, sign * document.GrossTotal, payable.Side, document.PartyCode));
+        var payableLine = Line(payable.AccountCode, label, sign * document.GrossTotal, payable.Side, document.PartyCode);
+        // A document in another currency keeps it on the control account's line, for the foreign balance of the supplier.
+        lines.Add(document.ForeignCurrency is null ? payableLine
+            : payableLine with { ForeignCurrency = document.ForeignCurrency, ForeignAmount = document.ForeignGrossTotal, Rate = document.ExchangeRate });
 
         foreach (var tax in document.Lines.Where(l => l.TaxCode is not null && l.Tax != 0).GroupBy(l => l.TaxCode!).OrderBy(g => g.Key))
         {
@@ -140,7 +143,7 @@ public sealed class PurchaseBooking(IReadRepository<PostingRule> rules, IReadRep
         try
         {
             var entry = JournalEntry.Create(company, document.Currency, document.Date, label, lines, user,
-                sourceType: document.Kind == PurchaseKind.Bill ? DocumentTypes.PurchaseBill : DocumentTypes.DebitNote, sourceId: document.Id);
+                sourceType: document.Kind == PurchaseKind.Bill ? DocumentTypes.PurchaseBill : DocumentTypes.DebitNote, sourceId: document.Id, documentRounding: true);
             return (entry, null);
         }
         catch (DomainException e)

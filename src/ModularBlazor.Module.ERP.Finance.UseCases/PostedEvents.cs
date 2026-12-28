@@ -19,7 +19,8 @@ internal static class PostedEvents
             d.EntryNumber!, d.OriginalNumber,
             [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new SalesPostedLine(l.LineNumber, l.ItemCode, l.Description, l.Quantity, l.UnitPrice,
                 l.DiscountPercent, l.TaxCode, l.TaxRate, l.Net, l.Tax))],
-            d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.PostedAt, replayed ? true : null, d.Reference),
+            d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.PostedAt, replayed ? true : null, d.Reference,
+            d.ForeignCurrency, d.ForeignGrossTotal, d.ExchangeRate),
         $"sales:{d.CompanyCode}:{d.Number}");
 
     public static void Purchase(IIntegrationEvents events, PurchaseDocument d) => events.Publish(FinanceEvents.PurchasePosted,
@@ -27,7 +28,8 @@ internal static class PostedEvents
             d.DueDate, d.PartyCode, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal,
             d.EntryNumber!, d.OriginalNumber,
             [.. d.Lines.Where(l => l.ProjectCode is not null).GroupBy(l => l.ProjectCode!).OrderBy(g => g.Key, StringComparer.Ordinal)
-                .Select(g => new PurchasePostedProject(g.Key, (d.Kind == PurchaseKind.Bill ? 1m : -1m) * g.Sum(l => l.Net))).Where(p => p.Net != 0)]),
+                .Select(g => new PurchasePostedProject(g.Key, (d.Kind == PurchaseKind.Bill ? 1m : -1m) * g.Sum(l => l.Net))).Where(p => p.Net != 0)],
+            d.ForeignCurrency, d.ForeignGrossTotal, d.ExchangeRate),
         $"purchase:{d.CompanyCode}:{d.Number}");
 
     public static void Treasury(IIntegrationEvents events, TreasuryDocument d) => events.Publish(FinanceEvents.TreasuryPosted,

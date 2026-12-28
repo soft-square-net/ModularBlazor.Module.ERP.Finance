@@ -352,5 +352,17 @@
   "Note (needed when the books and the bank differ)": "ملاحظة (مطلوبة عند اختلاف الدفاتر عن البنك)",
   "Sign off": "اعتماد",
   "Enter the closing balance first.": "أدخل رصيد الإقفال أولاً.",
-  "The statement is signed off.": "تم اعتماد الكشف."
+  "The statement is signed off.": "تم اعتماد الكشف.",
+  "Lines in another currency": "سطور بعملة أخرى",
+  "Rate": "السعر",
+  "In the company's currency": "بعملة الشركة",
+  "credit": "دائن",
+  "debit": "مدين",
+  "Add a line in another currency": "إضافة سطر بعملة أخرى",
+  "Save the grid first: adding a line saves the draft as it was last saved.": "احفظ الشبكة أولاً: إضافة سطر تحفظ المسودة كما حُفظت آخر مرة.",
+  "Currency": "العملة",
+  "Choose a currency": "اختر عملة",
+  "Add the line": "إضافة السطر",
+  "There is no rate for this currency on this date; enter one by hand or add it in MasterData.": "لا يوجد سعر لهذه العملة في هذا التاريخ؛ أدخله يدوياً أو أضفه في البيانات الرئيسية.",
+  "Rate of the day": "سعر اليوم"
 }

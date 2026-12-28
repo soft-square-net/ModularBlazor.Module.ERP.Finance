@@ -1,3 +1,5 @@
+using ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate;
+
 namespace ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<SalesKind>))]
@@ -31,7 +33,7 @@ public sealed class SalesLine
     private SalesLine() { } // EF Core
 
     internal SalesLine(int number, string description, decimal quantity, decimal unitPrice, decimal discount, string? taxCode,
-        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null, string? itemCode = null)
+        decimal taxRate, string revenueAccount, string? order = null, int? orderLine = null, decimal? orderPrice = null, string? itemCode = null, ForeignTerms? foreign = null)
     {
         ItemCode = itemCode;
         (LineNumber, Description, Quantity, UnitPrice, DiscountPercent, TaxCode, TaxRate, RevenueAccount) =
@@ -39,6 +41,13 @@ public sealed class SalesLine
         (OrderNumber, OrderLine, OrderUnitPrice) = (order, orderLine, orderPrice);
         Net = Rules.Money(quantity * unitPrice * (1 - discount / 100m));
         Tax = Rules.Money(Net * taxRate / 100m);
+        Total = Net + Tax;
+        if (foreign is null) return;
+        // In another currency the price is typed in it: the line is worked out there, then each amount is turned into the company's currency.
+        (ForeignUnitPrice, ForeignNet, ForeignTax, ForeignTotal) = (unitPrice, Net, Tax, Total);
+        UnitPrice = decimal.Round(unitPrice * foreign.Rate, 4, MidpointRounding.AwayFromZero);
+        Net = foreign.ToBase(ForeignNet.Value);
+        Tax = foreign.ToBase(ForeignTax.Value);
         Total = Net + Tax;
     }
 
@@ -60,6 +69,13 @@ public sealed class SalesLine
     public decimal Net { get; private set; }
     public decimal Tax { get; private set; }
     public decimal Total { get; private set; }
+
+    /// <summary>In a foreign-currency document: the price as typed and the line's amounts in that currency (<c>UnitPrice</c>, <c>Net</c>, <c>Tax</c> and <c>Total</c> are in the company's currency). Null otherwise.</summary>
+    public decimal? ForeignUnitPrice { get; private set; }
+
+    public decimal? ForeignNet { get; private set; }
+    public decimal? ForeignTax { get; private set; }
+    public decimal? ForeignTotal { get; private set; }
 
     /// <summary>The Sales order and line this line invoices delivered goods of (null: an ordinary line).</summary>
     public string? OrderNumber { get; private set; }
@@ -133,6 +149,14 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
     public decimal TaxTotal { get; private set; }
     public decimal GrossTotal { get; private set; }
 
+    /// <summary>The currency the document was written in, when it is not the company's, and the rate used (company currency per unit); null for a document in the company's currency.</summary>
+    public string? ForeignCurrency { get; private set; }
+
+    public decimal? ExchangeRate { get; private set; }
+    public decimal? ForeignNetTotal { get; private set; }
+    public decimal? ForeignTaxTotal { get; private set; }
+    public decimal? ForeignGrossTotal { get; private set; }
+
     /// <summary>The journal entry that booked it.</summary>
     public string? EntryNumber { get; private set; }
 
@@ -148,7 +172,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
     public static SalesDocument Create(
         SalesKind kind, string companyCode, string currency, PartySnapshot party, DateOnly date, DateOnly dueDate, string? paymentTermCode,
         string? reference, string? notes, int? originalId, string? originalNumber, IReadOnlyList<SalesLineInput> lines,
-        IReadOnlyDictionary<string, decimal> rates, string? user)
+        IReadOnlyDictionary<string, decimal> rates, string? user, ForeignTerms? foreign = null)
     {
         if (!Enum.IsDefined(kind)) throw new DomainException("A document is an invoice or a credit note.");
         if (kind == SalesKind.CreditNote && originalId is null) throw new DomainException("A credit note takes back from an invoice: choose it.");
@@ -159,16 +183,16 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
             CompanyCode = companyCode, Currency = currency, Kind = kind, Status = SalesStatus.Draft, CreatedBy = user,
             OriginalId = originalId, OriginalNumber = originalNumber
         };
-        document.Set(party, date, dueDate, paymentTermCode, reference, notes, lines, rates);
+        document.Set(party, date, dueDate, paymentTermCode, reference, notes, lines, rates, foreign);
         return document;
     }
 
     public void Update(
         PartySnapshot party, DateOnly date, DateOnly dueDate, string? paymentTermCode, string? reference, string? notes,
-        IReadOnlyList<SalesLineInput> lines, IReadOnlyDictionary<string, decimal> rates)
+        IReadOnlyList<SalesLineInput> lines, IReadOnlyDictionary<string, decimal> rates, ForeignTerms? foreign = null)
     {
         RequireStatus(SalesStatus.Draft, "changed");
-        Set(party, date, dueDate, paymentTermCode, reference, notes, lines, rates);
+        Set(party, date, dueDate, paymentTermCode, reference, notes, lines, rates, foreign);
         Version++;
     }
 
@@ -223,7 +247,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
 
     private void Set(
         PartySnapshot party, DateOnly date, DateOnly dueDate, string? paymentTermCode, string? reference, string? notes,
-        IReadOnlyList<SalesLineInput> lines, IReadOnlyDictionary<string, decimal> rates)
+        IReadOnlyList<SalesLineInput> lines, IReadOnlyDictionary<string, decimal> rates, ForeignTerms? foreign)
     {
         if (date.Year is < 1900 or > 2200) throw new DomainException("Check the document's date.");
         if (dueDate < date) throw new DomainException("The due date is not before the document's date.");
@@ -235,7 +259,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
         if (text.Length > ReferenceMaxLength) throw new DomainException($"A reference is at most {ReferenceMaxLength} characters.");
         if (note.Length > TextMaxLength) throw new DomainException($"Notes are at most {TextMaxLength} characters.");
 
-        var checkedLines = lines.Select((line, i) => Check(i + 1, line, rates, Kind)).ToList();
+        var checkedLines = lines.Select((line, i) => Check(i + 1, line, rates, Kind, foreign)).ToList();
         var term = string.IsNullOrWhiteSpace(paymentTermCode) ? null : paymentTermCode.Trim().ToUpperInvariant();
 
         (PartyCode, PartyNameEn, PartyNameAr, PartyTaxNumber) = (party.Code, party.NameEn, party.NameAr, party.TaxNumber);
@@ -246,9 +270,15 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
         (NetTotal, TaxTotal) = (_lines.Sum(l => l.Net), _lines.Sum(l => l.Tax));
         GrossTotal = NetTotal + TaxTotal;
         if (GrossTotal > MaxAmount) throw new DomainException("The document's total is too large.");
+        ForeignCurrency = foreign?.Currency;
+        ExchangeRate = foreign?.Rate;
+        ForeignNetTotal = foreign is null ? null : _lines.Sum(l => l.ForeignNet);
+        ForeignTaxTotal = foreign is null ? null : _lines.Sum(l => l.ForeignTax);
+        ForeignGrossTotal = foreign is null ? null : ForeignNetTotal + ForeignTaxTotal;
+        if (ForeignGrossTotal > MaxAmount) throw new DomainException("The document's total is too large.");
     }
 
-    private static SalesLine Check(int number, SalesLineInput line, IReadOnlyDictionary<string, decimal> rates, SalesKind kind)
+    private static SalesLine Check(int number, SalesLineInput line, IReadOnlyDictionary<string, decimal> rates, SalesKind kind, ForeignTerms? foreign)
     {
         DomainException Wrong(string what) => new($"Line {number}: {what}");
 
@@ -276,6 +306,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
         decimal? orderPrice = null;
         if (!string.IsNullOrWhiteSpace(line.Order))
         {
+            if (foreign is not null) throw Wrong("a line matched to an order is in the company's currency; the document must be too.");
             if (line.OrderLine is null or <= 0) throw Wrong(kind == SalesKind.Invoice ? "choose the order line this invoices." : "choose the order line this credits.");
             if (line.OrderPrice is not { } given || given < 0 || given > MaxAmount || decimal.Round(given, 6) != given) throw Wrong("the order's price is missing.");
             if (price != given) throw Wrong(kind == SalesKind.Invoice ? "an order's goods are invoiced at the order's price." : "an order's goods are credited at the order's price.");
@@ -291,7 +322,7 @@ public sealed class SalesDocument : AggregateRoot<int>, ITenantOwned
             if (!rates.TryGetValue(taxCode, out rate)) throw Wrong($"there is no tax code {taxCode}.");
         }
 
-        return new SalesLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice, itemCode);
+        return new SalesLine(number, description, quantity, price, discount, taxCode, rate, account, order, orderLine, orderPrice, itemCode, foreign);
     }
 }
 

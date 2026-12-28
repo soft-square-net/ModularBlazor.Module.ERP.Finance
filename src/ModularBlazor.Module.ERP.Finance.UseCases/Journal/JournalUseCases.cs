@@ -1,11 +1,14 @@
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
+using ModularBlazor.Module.ERP.Finance.UseCases.Currencies;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 
-public sealed record LineDto(string Account, string Description, decimal Debit, decimal Credit, string? CostCentre, string? Party = null);
+public sealed record LineDto(string Account, string Description, decimal Debit, decimal Credit, string? CostCentre, string? Party = null,
+    string? ForeignCurrency = null, decimal? ForeignAmount = null, decimal? Rate = null);
 
 public sealed record EntrySummaryDto(
     int Id, string? Number, DateOnly Date, string Description, EntryStatus Status, decimal Total, string Currency,
@@ -17,7 +20,7 @@ public sealed record EntryDto(
 {
     public static EntryDto From(JournalEntry e) => new(
         e.Id, e.Number, e.Date, e.Description, e.Status, e.Currency, e.ReversesNumber, e.ReversedByNumber, e.Version,
-        [.. e.Lines.OrderBy(l => l.LineNumber).Select(l => new LineDto(l.AccountCode, l.Description, l.Debit, l.Credit, l.CostCentre, l.PartyCode))], e.IsOpening);
+        [.. e.Lines.OrderBy(l => l.LineNumber).Select(l => new LineDto(l.AccountCode, l.Description, l.Debit, l.Credit, l.CostCentre, l.PartyCode, l.ForeignCurrency, l.ForeignAmount, l.Rate))], e.IsOpening);
 }
 
 public sealed record JournalPageDto(IReadOnlyList<EntrySummaryDto> Items, int Total);
@@ -55,7 +58,7 @@ public sealed record CreateEntryCommand(
     : ICommand<Result<EntryDto>>;
 
 public sealed class CreateEntryHandler(
-    IRepository<JournalEntry> entries, CompanyDirectory companies, IAccessScopes access, IReadRepository<FiscalYear> years)
+    IRepository<JournalEntry> entries, CompanyDirectory companies, IAccessScopes access, IReadRepository<FiscalYear> years, IReadRepository<CurrencyCopy> currencies)
     : ICommandHandler<CreateEntryCommand, Result<EntryDto>>
 {
     public async ValueTask<Result<EntryDto>> Handle(CreateEntryCommand command, CancellationToken ct)
@@ -64,6 +67,7 @@ public sealed class CreateEntryHandler(
         if (!found.IsSuccess) return found.As<CompanyCopy, EntryDto>();
         if (!found.Value.IsActive) return Result<EntryDto>.Conflict($"The company {found.Value.Code} is not active.");
 
+        if (await ForeignLines.CheckAsync(command.Lines, found.Value.BaseCurrency, command.Opening, currencies, ct) is { } foreign) return Result<EntryDto>.Conflict(foreign);
         var entry = JournalEntry.Create(found.Value.Code, found.Value.BaseCurrency, command.Date, command.Description, command.Lines, access.UserId, command.Opening);
         if (entry.IsOpening && await OpeningBalances.CheckAsync(entry, entries, years, ct) is { } wrong)
             return Result<EntryDto>.Conflict(wrong);
@@ -76,7 +80,7 @@ public sealed record UpdateEntryCommand(
     string Company, int Id, int Version, DateOnly Date, string? Description, IReadOnlyList<LineInput> Lines)
     : ICommand<Result<EntryDto>>;
 
-public sealed class UpdateEntryHandler(IRepository<JournalEntry> entries, IReadRepository<FiscalYear> years) : ICommandHandler<UpdateEntryCommand, Result<EntryDto>>
+public sealed class UpdateEntryHandler(IRepository<JournalEntry> entries, IReadRepository<FiscalYear> years, IReadRepository<CurrencyCopy> currencies) : ICommandHandler<UpdateEntryCommand, Result<EntryDto>>
 {
     public async ValueTask<Result<EntryDto>> Handle(UpdateEntryCommand command, CancellationToken ct)
     {
@@ -84,6 +88,7 @@ public sealed class UpdateEntryHandler(IRepository<JournalEntry> entries, IReadR
             return Result<EntryDto>.NotFound("There is no such entry.");
         if (entry.Version != command.Version) return Result<EntryDto>.Conflict(Stale.Message("The entry"));
 
+        if (await ForeignLines.CheckAsync(command.Lines, entry.Currency, entry.IsOpening, currencies, ct) is { } foreign) return Result<EntryDto>.Conflict(foreign);
         entry.Update(command.Date, command.Description, command.Lines);
         if (entry.IsOpening && await OpeningBalances.CheckAsync(entry, entries, years, ct) is { } wrong)
             return Result<EntryDto>.Conflict(wrong);

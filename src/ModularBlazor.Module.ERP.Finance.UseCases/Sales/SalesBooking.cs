@@ -103,7 +103,10 @@ public sealed class SalesBooking(IReadRepository<PostingRule> rules, IReadReposi
             return new LineInput(account, description, debit ? Math.Abs(amount) : null, debit ? null : Math.Abs(amount), null, party);
         }
 
-        lines.Add(Line(receivable.AccountCode, label, sign * document.GrossTotal, receivable.Side, document.PartyCode));
+        var receivableLine = Line(receivable.AccountCode, label, sign * document.GrossTotal, receivable.Side, document.PartyCode);
+        // A document in another currency keeps it on the control account's line, for the foreign balance of the customer.
+        lines.Add(document.ForeignCurrency is null ? receivableLine
+            : receivableLine with { ForeignCurrency = document.ForeignCurrency, ForeignAmount = document.ForeignGrossTotal, Rate = document.ExchangeRate });
 
         foreach (var tax in document.Lines.Where(l => l.TaxCode is not null && l.Tax != 0).GroupBy(l => l.TaxCode!).OrderBy(g => g.Key))
         {
@@ -119,7 +122,7 @@ public sealed class SalesBooking(IReadRepository<PostingRule> rules, IReadReposi
         try
         {
             var entry = JournalEntry.Create(company, document.Currency, document.Date, label, lines, user,
-                sourceType: document.Kind == SalesKind.Invoice ? DocumentTypes.SalesInvoice : DocumentTypes.CreditNote, sourceId: document.Id);
+                sourceType: document.Kind == SalesKind.Invoice ? DocumentTypes.SalesInvoice : DocumentTypes.CreditNote, sourceId: document.Id, documentRounding: true);
             return (entry, null);
         }
         catch (DomainException e)
@@ -138,6 +141,9 @@ public sealed class SalesBooking(IReadRepository<PostingRule> rules, IReadReposi
             : null;
         if (original is null || original.Kind != SalesKind.Invoice || original.Status != SalesStatus.Posted || original.PartyCode != document.PartyCode)
             return Refusal.Conflict("original-invalid", "A credit note takes back from a posted invoice of the same customer.");
+
+        if (original.ForeignCurrency != document.ForeignCurrency)
+            return Refusal.Conflict("original-currency", "A credit note is in the currency of the invoice it takes back from.");
 
         var credited = (await documents.ListAsync(new CreditsAgainstSpec(document.CompanyCode, original.Id), ct))
             .Where(c => c.Id != document.Id).Sum(c => c.GrossTotal);

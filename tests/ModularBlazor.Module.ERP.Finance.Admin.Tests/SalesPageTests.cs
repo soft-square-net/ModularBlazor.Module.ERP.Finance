@@ -55,6 +55,23 @@ public sealed class SalesPageTests : FinanceTestContext
     }
 
     [Fact]
+    public void AnInvoiceOffersTheCompanysOtherCurrenciesAndAsksForTheRateOnlyWhenOneIsChosen()
+    {
+        Api.Answers["/api/erp-finance/currencies/HQ"] = """[ { "code": "USD", "nameEn": "US dollar", "nameAr": "دولار", "decimals": 2 } ]""";
+        Answer("""{ "total": 0, "items": [] }""");
+        var page = Render<Sales>();
+        page.WaitForAssertion(() => page.Find("#fn-new-invoice"));
+        page.Find("#fn-new-invoice").Click();
+        page.WaitForAssertion(() => page.Find("#fn-currency"));
+        page.FindAll("#fn-rate").ShouldBeEmpty();
+        page.Find("#fn-currency").InnerHtml.ShouldContain("USD");
+
+        page.Find("#fn-currency").Change("USD");
+
+        page.Find("#fn-rate").GetAttribute("placeholder").ShouldNotBeNullOrEmpty();
+    }
+
+    [Fact]
     public void ACreditNoteOffersTheOrdersWithInvoicedGoods()
     {
         Answer(Two);

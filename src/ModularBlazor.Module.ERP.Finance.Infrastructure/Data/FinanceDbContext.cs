@@ -4,6 +4,7 @@ using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.OrderAggregate;
@@ -32,6 +33,8 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
 
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<CompanyCopy> Companies => Set<CompanyCopy>();
+    public DbSet<CurrencyCopy> Currencies => Set<CurrencyCopy>();
+    public DbSet<RateCopy> Rates => Set<RateCopy>();
     public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<PostingRule> PostingRules => Set<PostingRule>();

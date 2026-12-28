@@ -56,11 +56,15 @@ public static class FinanceEvents
     /// <summary>MasterData's companies, to keep this module's copy.</summary>
     public const string CompanyChanged = "erp-masterdata.company-changed.v1";
 
+    /// <summary>MasterData's currencies and daily rates, to keep this module's copies for foreign-currency entries.</summary>
+    public const string CurrencyChanged = "erp-masterdata.currency-changed.v1";
+    public const string ExchangeRateChanged = "erp-masterdata.exchange-rate-changed.v1";
+
     /// <summary>Where e-invoicing's submission of a posted sales document ended (valid, rejected, cancelled); kept on the document.</summary>
     public const string EtaDocumentDecided = "erp-einvoicing.document-decided.v1";
 
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PurchasingOrderChanged, SalesOrderChanged, PostingRequested, EtaDocumentDecided];
+    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, CurrencyChanged, ExchangeRateChanged, PurchasingOrderChanged, SalesOrderChanged, PostingRequested, EtaDocumentDecided];
 }
 
 /// <summary><see cref="Removed"/>: the company's chart no longer has the account.</summary>
@@ -94,7 +98,8 @@ public sealed record SalesPosted(
     string CompanyCode, string Kind, string Number, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
     decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber,
     IReadOnlyList<SalesPostedLine>? Lines = null, string? PartyNameEn = null, string? PartyNameAr = null, string? PartyTaxNumber = null,
-    DateTimeOffset? PostedAt = null, bool? Replayed = null, string? Reference = null);
+    DateTimeOffset? PostedAt = null, bool? Replayed = null, string? Reference = null,
+    string? ForeignCurrency = null, decimal? ForeignGross = null, decimal? ExchangeRate = null);
 
 /// <summary><c>erp-finance.sales-draft-removed.v1</c>: a draft invoice or credit note with a reference was deleted.</summary>
 public sealed record SalesDraftRemoved(string CompanyCode, string Reference);
@@ -108,7 +113,8 @@ public sealed record SalesPostedLine(
 /// <param name="SupplierNumber">The number on the supplier's own document.</param>
 public sealed record PurchasePosted(
     string CompanyCode, string Kind, string Number, string SupplierNumber, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency,
-    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber, IReadOnlyList<PurchasePostedProject>? Projects = null);
+    decimal Net, decimal Tax, decimal Gross, string EntryNumber, string? OriginalNumber, IReadOnlyList<PurchasePostedProject>? Projects = null,
+    string? ForeignCurrency = null, decimal? ForeignGross = null, decimal? ExchangeRate = null);
 
 /// <summary>What the bill's lines that name a project cost that project, before tax. A debit note takes it back, so its amount is negative.</summary>
 public sealed record PurchasePostedProject(string ProjectCode, decimal Net);

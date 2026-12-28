@@ -1,11 +1,13 @@
 using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.CurrencyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.FiscalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Sales;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
+using ModularBlazor.Module.ERP.Finance.UseCases.Currencies;
 using ModularBlazor.Module.ERP.Finance.UseCases.Journal;
 
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
@@ -13,17 +15,20 @@ namespace ModularBlazor.Module.ERP.Finance.UseCases.Purchases;
 public sealed record PurchaseLineDto(
     int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, string? TaxCode, decimal TaxRate,
     string ExpenseAccount, decimal Net, decimal Tax, decimal Total, string? OrderNumber, int? OrderLine, decimal? OrderUnitPrice,
-    decimal MatchedValue, decimal PriceVariance, string? ProjectCode);
+    decimal MatchedValue, decimal PriceVariance, string? ProjectCode,
+    decimal? ForeignUnitPrice = null, decimal? ForeignNet = null, decimal? ForeignTax = null, decimal? ForeignTotal = null);
 
 public sealed record PurchaseSummaryDto(
     int Id, PurchaseKind Kind, string? Number, PurchaseStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
-    string PartyNameAr, string Currency, decimal Net, decimal Tax, decimal Gross, string? OriginalNumber, string SupplierNumber);
+    string PartyNameAr, string Currency, decimal Net, decimal Tax, decimal Gross, string? OriginalNumber, string SupplierNumber,
+    string? ForeignCurrency = null, decimal? ForeignGross = null);
 
 public sealed record PurchaseDto(
     int Id, PurchaseKind Kind, string? Number, PurchaseStatus Status, DateOnly Date, DateOnly DueDate, string PartyCode, string PartyNameEn,
     string PartyNameAr, string? PartyTaxNumber, string SupplierNumber, string Currency, string? PaymentTermCode, string? Reference, string? Notes,
     int? OriginalId, string? OriginalNumber, decimal Net, decimal Tax, decimal Gross, string? EntryNumber, string? CreatedBy,
-    string? ApprovedBy, string? PostedBy, DateTimeOffset? PostedAt, int Version, IReadOnlyList<PurchaseLineDto> Lines)
+    string? ApprovedBy, string? PostedBy, DateTimeOffset? PostedAt, int Version, IReadOnlyList<PurchaseLineDto> Lines,
+    string? ForeignCurrency = null, decimal? ExchangeRate = null, decimal? ForeignNet = null, decimal? ForeignTax = null, decimal? ForeignGross = null)
 {
     public static PurchaseDto From(PurchaseDocument d) => new(
         d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode, d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber, d.SupplierNumber, d.Currency,
@@ -31,10 +36,11 @@ public sealed record PurchaseDto(
         d.CreatedBy, d.ApprovedBy, d.PostedBy, d.PostedAt, d.Version,
         [.. d.Lines.OrderBy(l => l.LineNumber).Select(l => new PurchaseLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice,
             l.DiscountPercent, l.TaxCode, l.TaxRate, l.ExpenseAccount, l.Net, l.Tax, l.Total, l.OrderNumber, l.OrderLine, l.OrderUnitPrice, l.MatchedValue,
-            l.PriceVariance, l.ProjectCode))]);
+            l.PriceVariance, l.ProjectCode, l.ForeignUnitPrice, l.ForeignNet, l.ForeignTax, l.ForeignTotal))],
+        d.ForeignCurrency, d.ExchangeRate, d.ForeignNetTotal, d.ForeignTaxTotal, d.ForeignGrossTotal);
 
     public static PurchaseSummaryDto Summary(PurchaseDocument d) => new(d.Id, d.Kind, d.Number, d.Status, d.Date, d.DueDate, d.PartyCode,
-        d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber, d.SupplierNumber);
+        d.PartyNameEn, d.PartyNameAr, d.Currency, d.NetTotal, d.TaxTotal, d.GrossTotal, d.OriginalNumber, d.SupplierNumber, d.ForeignCurrency, d.ForeignGrossTotal);
 }
 
 public sealed record PurchasePageDto(IReadOnlyList<PurchaseSummaryDto> Items, int Total);
@@ -70,10 +76,10 @@ public sealed class GetPurchaseHandler(IReadRepository<PurchaseDocument> documen
 /// <param name="DueDate">Left out, it is worked out from the payment term (the supplier's, unless one is given).</param>
 public sealed record CreatePurchaseCommand(
     string Company, PurchaseKind Kind, string? PartyCode, string? SupplierNumber, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference,
-    string? Notes, int? OriginalId, IReadOnlyList<PurchaseLineInput> Lines) : ICommand<Result<PurchaseDto>>;
+    string? Notes, int? OriginalId, IReadOnlyList<PurchaseLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null) : ICommand<Result<PurchaseDto>>;
 
 public sealed class CreatePurchaseHandler(
-    IRepository<PurchaseDocument> documents, CompanyDirectory companies, PurchaseInputs inputs, PurchaseBooking booking, BillMatching matching, IAccessScopes access)
+    IRepository<PurchaseDocument> documents, CompanyDirectory companies, PurchaseInputs inputs, PurchaseBooking booking, BillMatching matching, IAccessScopes access, DocumentCurrency currency)
     : ICommandHandler<CreatePurchaseCommand, Result<PurchaseDto>>
 {
     public async ValueTask<Result<PurchaseDto>> Handle(CreatePurchaseCommand command, CancellationToken ct)
@@ -85,13 +91,20 @@ public sealed class CreatePurchaseHandler(
 
         var partyCode = command.PartyCode;
         string? originalNumber = null;
+        ForeignTerms? originalTerms = null;
+        var hasOriginal = false;
         if (command.Kind == PurchaseKind.DebitNote && command.OriginalId is { } originalId)
         {
             var original = await documents.FirstOrDefaultAsync(new PurchaseDocumentSpec(company.Code, originalId), ct);
             if (original is null || original.Kind != PurchaseKind.Bill || original.Status != PurchaseStatus.Posted)
                 return Result<PurchaseDto>.Conflict("A debit note takes back from a posted bill.");
             (partyCode, originalNumber) = (original.PartyCode, original.Number);
+            hasOriginal = true;
+            originalTerms = original.ForeignCurrency is null ? null : new ForeignTerms(original.ForeignCurrency, original.ExchangeRate!.Value);
         }
+
+        var (terms, refusal) = await currency.ResolveAsync(company.BaseCurrency, command.ForeignCurrency, command.Rate, command.Date, hasOriginal, originalTerms, ct);
+        if (refusal is not null) return Result<PurchaseDto>.Conflict(refusal);
 
         var prepared = await inputs.PrepareAsync(company.Code, partyCode ?? "", command.Date, command.DueDate, command.PaymentTermCode, command.Lines, ct);
         if (!prepared.IsSuccess) return prepared.As<PreparedPurchase, PurchaseDto>();
@@ -104,7 +117,7 @@ public sealed class CreatePurchaseHandler(
 
         var document = PurchaseDocument.Create(command.Kind, company.Code, company.BaseCurrency, prepared.Value.Party, command.SupplierNumber, command.Date,
             prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference, command.Notes, command.OriginalId, originalNumber,
-            matched.Value, prepared.Value.Rates, access.UserId);
+            matched.Value, prepared.Value.Rates, access.UserId, terms);
         await documents.AddAsync(document, ct);
         return PurchaseDto.From(document);
     }
@@ -112,9 +125,9 @@ public sealed class CreatePurchaseHandler(
 
 public sealed record UpdatePurchaseCommand(
     string Company, int Id, int Version, string? PartyCode, string? SupplierNumber, DateOnly Date, DateOnly? DueDate, string? PaymentTermCode, string? Reference,
-    string? Notes, IReadOnlyList<PurchaseLineInput> Lines) : ICommand<Result<PurchaseDto>>;
+    string? Notes, IReadOnlyList<PurchaseLineInput> Lines, string? ForeignCurrency = null, decimal? Rate = null) : ICommand<Result<PurchaseDto>>;
 
-public sealed class UpdatePurchaseHandler(IRepository<PurchaseDocument> documents, PurchaseInputs inputs, PurchaseBooking booking, BillMatching matching) : ICommandHandler<UpdatePurchaseCommand, Result<PurchaseDto>>
+public sealed class UpdatePurchaseHandler(IRepository<PurchaseDocument> documents, PurchaseInputs inputs, PurchaseBooking booking, BillMatching matching, DocumentCurrency currency) : ICommandHandler<UpdatePurchaseCommand, Result<PurchaseDto>>
 {
     public async ValueTask<Result<PurchaseDto>> Handle(UpdatePurchaseCommand command, CancellationToken ct)
     {
@@ -123,6 +136,13 @@ public sealed class UpdatePurchaseHandler(IRepository<PurchaseDocument> document
             return Result<PurchaseDto>.NotFound("There is no such document.");
         if (document.Version != command.Version) return Result<PurchaseDto>.Conflict(Stale.Message("The document"));
         if (document.Status != PurchaseStatus.Draft) return Result<PurchaseDto>.Conflict($"{document.Number ?? "The document"} is not a draft, so it cannot be changed.");
+
+        PurchaseDocument? original = null;
+        if (document.Kind == PurchaseKind.DebitNote && document.OriginalId is { } originalId)
+            original = await documents.FirstOrDefaultAsync(new PurchaseDocumentSpec(company, originalId), ct);
+        var (terms, refusal) = await currency.ResolveAsync(document.Currency, command.ForeignCurrency, command.Rate, command.Date, document.Kind == PurchaseKind.DebitNote,
+            original?.ForeignCurrency is null ? null : new ForeignTerms(original.ForeignCurrency, original.ExchangeRate!.Value), ct);
+        if (refusal is not null) return Result<PurchaseDto>.Conflict(refusal);
 
         // A debit note keeps the supplier of its bill.
         var partyCode = document.Kind == PurchaseKind.DebitNote ? document.PartyCode : command.PartyCode;
@@ -136,7 +156,7 @@ public sealed class UpdatePurchaseHandler(IRepository<PurchaseDocument> document
             return Result<PurchaseDto>.Conflict($"The supplier's number {command.SupplierNumber!.Trim()} was already entered for {prepared.Value.Party.Code}.");
 
         document.Update(prepared.Value.Party, command.SupplierNumber, command.Date, prepared.Value.DueDate, prepared.Value.PaymentTermCode, command.Reference,
-            command.Notes, matched.Value, prepared.Value.Rates);
+            command.Notes, matched.Value, prepared.Value.Rates, terms);
         await documents.UpdateAsync(document, ct);
         return PurchaseDto.From(document);
     }
