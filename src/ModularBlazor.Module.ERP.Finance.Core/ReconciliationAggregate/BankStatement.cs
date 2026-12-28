@@ -56,6 +56,7 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
     public const int DescriptionMaxLength = 500;
     public const int ReferenceMaxLength = 100;
     public const int MaxLines = 5000;
+    public const int NoteMaxLength = 500;
 
     private readonly List<StatementLine> _lines = [];
 
@@ -77,6 +78,21 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
     public decimal? ClosingBalance { get; private set; }
     public string? ImportedBy { get; private set; }
     public DateTimeOffset ImportedAt { get; private set; }
+    /// <summary>Who signed the statement off as reconciled, and when. A signed statement is locked: no match, undo or balance change until it is reopened.</summary>
+    public string? SignedBy { get; private set; }
+    public DateTimeOffset? SignedAt { get; private set; }
+
+    /// <summary>The difference the books and the bank had when it was signed (zero, or the reason's justification below).</summary>
+    public decimal? SignedDifference { get; private set; }
+    public string? SignedNote { get; private set; }
+
+    /// <summary>The last time a signed statement was reopened: by whom, when and why. A new sign-off leaves it as history.</summary>
+    public string? ReopenedBy { get; private set; }
+    public DateTimeOffset? ReopenedAt { get; private set; }
+    public string? ReopenedReason { get; private set; }
+
+    public bool IsSigned => SignedAt is not null;
+
     public int Version { get; private set; }
     public IReadOnlyList<StatementLine> Lines => _lines;
 
@@ -113,8 +129,35 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
         (OpeningBalance, ClosingBalance) = (opening, closing);
     }
 
+    private void EnsureOpen()
+    {
+        if (IsSigned) throw new DomainException("The statement is signed off: reopen it to change it.");
+    }
+
+    /// <summary>Signs the statement off. Whether it may be (balances agree, or a reason is given; nothing waits for a posting) is the use case's check.</summary>
+    public void Sign(string? user, DateTimeOffset now, decimal difference, string? note)
+    {
+        EnsureOpen();
+        var text = note?.Trim() ?? "";
+        if (text.Length > NoteMaxLength) throw new DomainException($"The note is at most {NoteMaxLength} characters.");
+        (SignedBy, SignedAt, SignedDifference, SignedNote) = (user, now, difference, text.Length == 0 ? null : text);
+        Version++;
+    }
+
+    public void Reopen(string? user, DateTimeOffset now, string? reason)
+    {
+        if (!IsSigned) throw new DomainException("The statement is not signed off.");
+        var text = reason?.Trim() ?? "";
+        if (text.Length == 0) throw new DomainException("Say why the statement is reopened.");
+        if (text.Length > NoteMaxLength) throw new DomainException($"The reason is at most {NoteMaxLength} characters.");
+        (SignedBy, SignedAt, SignedDifference, SignedNote) = (null, null, null, null);
+        (ReopenedBy, ReopenedAt, ReopenedReason) = (user, now, text);
+        Version++;
+    }
+
     public void SetBalances(decimal? opening, decimal? closing)
     {
+        EnsureOpen();
         SetBalancesCore(opening, closing);
         Version++;
     }
@@ -124,6 +167,7 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
 
     public void Match(int number, int journalLineId, string? user, DateTimeOffset now)
     {
+        EnsureOpen();
         var line = Line(number);
         if (line.MatchedLineId is not null) throw new DomainException($"Line {number} is matched already.");
         (line.MatchedLineId, line.MatchedBy, line.MatchedAt, line.PendingEntryId) = (journalLineId, user, now, null);
@@ -142,6 +186,7 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
 
     public void Unmatch(int number)
     {
+        EnsureOpen();
         var line = Line(number);
         if (line.MatchedLineId is null && line.PendingEntryId is null) throw new DomainException($"Line {number} is not matched.");
         (line.MatchedLineId, line.MatchedBy, line.MatchedAt, line.PendingEntryId) = (null, null, null, null);
@@ -152,6 +197,7 @@ public sealed class BankStatement : AggregateRoot<int>, ITenantOwned
     /// <summary>Remembers the draft entry made for a line, so the line is not given a second one.</summary>
     public void Pending(int number, int entryId)
     {
+        EnsureOpen();
         var line = Line(number);
         if (line.MatchedLineId is not null) throw new DomainException($"Line {number} is matched already.");
         if (line.PendingEntryId is not null) throw new DomainException($"Line {number} has an entry already.");

@@ -1,3 +1,4 @@
+using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
 namespace ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 
 /// <summary>The reports as Excel workbooks, in Arabic (right to left) or English.</summary>
@@ -137,5 +138,37 @@ public static class ReportExports
         rows.AddRange(Sections(report.Sections, arabic, k => SectionTitle(k, arabic)));
         rows.Add([null, T("Net profit", "صافي الربح"), report.Net, report.PreviousNet, report.Net - report.PreviousNet, Percent(report.Net, report.PreviousNet)]);
         return new ExportDto($"profit-loss-{company}-{report.From:yyyyMMdd}-{report.To:yyyyMMdd}.xlsx", SheetWriter.Write(rows, arabic));
+    }
+
+    public static ExportDto Reconciliation(StatementReportDto report, bool arabic)
+    {
+        string T(string en, string ar) => arabic ? ar : en;
+        var rows = new List<object?[]>
+        {
+            new object?[] { T("Bank reconciliation", "تسوية البنك"), $"{report.Company} · {report.BankAccount}" },
+            new object?[] { T("Statement", "الكشف"), report.FileName, report.From, report.To },
+            new object?[] { T("Opening balance", "رصيد أول المدة"), report.OpeningBalance },
+            new object?[] { T("Closing balance", "رصيد الإقفال"), report.ClosingBalance },
+        };
+        if (report.Check is { } c)
+        {
+            rows.Add([T("Ledger balance", "رصيد الدفاتر") + $" {c.Date:yyyy-MM-dd}", c.BookBalance]);
+            rows.Add([T("Plus statement lines not in the ledger", "يضاف: سطور الكشف غير الموجودة في الدفاتر"), c.UnmatchedStatement]);
+            rows.Add([T("Statement closing balance", "رصيد إقفال الكشف"), c.StatementBalance]);
+            rows.Add([T("Plus ledger lines not on the statement", "يضاف: سطور الدفاتر غير الموجودة في الكشف"), c.UnmatchedBook]);
+            rows.Add([T("Difference", "الفرق"), c.Difference]);
+        }
+        rows.Add(report.SignedAt is { } at
+            ? [T("Signed off", "تم الاعتماد"), report.SignedBy, at.ToString("yyyy-MM-dd HH:mm"), report.SignedNote]
+            : [T("Not signed off", "غير معتمد")]);
+        rows.Add([]);
+        rows.Add([T("At the bank, not in the books", "في البنك وليس في الدفاتر")]);
+        rows.Add([T("Date", "التاريخ"), T("Description", "البيان"), T("Reference", "المرجع"), T("Amount", "المبلغ")]);
+        rows.AddRange(report.Unmatched.Select(l => new object?[] { l.Date, l.Description, l.Reference, l.Amount }));
+        rows.Add([]);
+        rows.Add([T("In the books, not at the bank", "في الدفاتر وليس في البنك")]);
+        rows.Add([T("Date", "التاريخ"), T("Number", "الرقم"), T("Description", "البيان"), T("Amount", "المبلغ")]);
+        rows.AddRange(report.Outstanding.Select(l => new object?[] { l.Date, l.Number, l.Description, l.Amount }));
+        return new ExportDto($"bank-reconciliation-{report.Company}-{report.BankAccount}-{report.To:yyyyMMdd}.xlsx", SheetWriter.Write(rows, arabic));
     }
 }

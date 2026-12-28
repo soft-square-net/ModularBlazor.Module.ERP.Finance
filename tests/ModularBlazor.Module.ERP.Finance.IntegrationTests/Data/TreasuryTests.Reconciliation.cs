@@ -6,7 +6,9 @@ using soft.square.net.WebApi.SharedKernel;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
+using ModularBlazor.Module.ERP.Finance.UseCases;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reports;
 using ModularBlazor.Module.ERP.Finance.UseCases.Treasury;
 
 namespace ModularBlazor.Module.ERP.Finance.IntegrationTests.Data;
@@ -133,6 +135,78 @@ public sealed partial class TreasuryTests
         var again = await new Books(applyContext, "mona").ApplyRules.Handle(new ApplyRulesCommand("HQ", id, applied.Value.Summary.Version), Ct);
         again.Value.Lines.Count(l => l.Status == "entry-drafted").ShouldBe(3);
         (await applyContext.JournalEntries.CountAsync(e => e.Status == EntryStatus.Draft, Ct)).ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task ASignedStatementIsLockedUntilReopenedWithAReasonAndEachStepIsAnnounced()
+    {
+        await SeedBookAsync("sign");
+        var id = (await ImportAsync("sign", "Date,Description,Amount\n2027-03-16,Transfer,50\n", opening: 0m, closing: 50m)).Value.StatementId!.Value;
+        var statement = await OpenStatementAsync("sign", id);
+        await using var context = database.For("sign");
+        var books = new Books(context, "mona");
+
+        (await books.SignStatement.Handle(new SignStatementCommand("HQ", id, 99, null), Ct)).Status.ShouldBe(ResultStatus.Conflict);   // stale
+        var signed = await books.SignStatement.Handle(new SignStatementCommand("HQ", id, statement.Summary.Version, null), Ct);
+        signed.IsSuccess.ShouldBeTrue(Why(signed));
+        (signed.Value.Summary.SignedBy, signed.Value.Summary.SignedDifference).ShouldBe(("mona", 0m));
+        books.Published.Select(e => e.Type).ShouldBe(["erp-finance.bank-reconciled.v1"]);
+        var announced = (BankReconciled)books.Published[0].Data;
+        (announced.Signed, announced.ClosingBalance, announced.Difference, announced.StatementId).ShouldBe((true, 50m, 0m, id));
+
+        // Locked: no match, undo, balances or delete; and it cannot be signed twice.
+        var version = signed.Value.Summary.Version;
+        (await Should.ThrowAsync<DomainException>(async () => await books.MatchLine.Handle(new MatchLineCommand("HQ", id, 1, version, signed.Value.Candidates[0].LineId), Ct))).Message.ShouldContain("signed");
+        (await Should.ThrowAsync<DomainException>(async () => await books.SetBalances.Handle(new SetBalancesCommand("HQ", id, version, 0m, 50m), Ct))).Message.ShouldContain("signed");
+        (await books.DeleteStatement.Handle(new DeleteStatementCommand("HQ", id, version), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+        (await books.SignStatement.Handle(new SignStatementCommand("HQ", id, version, null), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+
+        // Reopening needs a reason.
+        (await books.ReopenStatement.Handle(new ReopenStatementCommand("HQ", id, version, "  "), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        var reopened = await books.ReopenStatement.Handle(new ReopenStatementCommand("HQ", id, version, "Bank corrected the file"), Ct);
+        reopened.IsSuccess.ShouldBeTrue(Why(reopened));
+        (reopened.Value.Summary.SignedBy, reopened.Value.Summary.ReopenedReason).ShouldBe((null, "Bank corrected the file"));
+        ((BankReconciled)books.Published[1].Data).Signed.ShouldBeFalse();
+        (await books.MatchLine.Handle(new MatchLineCommand("HQ", id, 1, reopened.Value.Summary.Version, reopened.Value.Candidates[0].LineId), Ct)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ADifferenceCanOnlyBeSignedWithAReasonAndADraftStillWaitingBlocksSigning()
+    {
+        await SeedBookAsync("diff");
+        var id = (await ImportAsync("diff", "Date,Description,Amount\n2027-03-16,Transfer,50\n2027-03-17,Bank fee,-5\n", opening: 1000m, closing: 1045m)).Value.StatementId!.Value;
+        var statement = await OpenStatementAsync("diff", id);
+        await using var context = database.For("diff");
+        var books = new Books(context, "mona");
+
+        (await books.SignStatement.Handle(new SignStatementCommand("HQ", id, statement.Summary.Version, null), Ct)).Status.ShouldBe(ResultStatus.Invalid);   // 1000 unexplained
+        var withDraft = await books.EntryFromLine.Handle(new EntryFromLineCommand("HQ", id, 2, statement.Summary.Version, "5101", null), Ct);
+        (await books.SignStatement.Handle(new SignStatementCommand("HQ", id, withDraft.Value.Summary.Version, "Opening balance not booked yet"), Ct)).Status.ShouldBe(ResultStatus.Conflict);   // a draft waits
+
+        var undone = await books.UnmatchLine.Handle(new UnmatchLineCommand("HQ", id, 2, withDraft.Value.Summary.Version), Ct);
+        var signed = await books.SignStatement.Handle(new SignStatementCommand("HQ", id, undone.Value.Summary.Version, "Opening balance not booked yet"), Ct);
+
+        signed.IsSuccess.ShouldBeTrue(Why(signed));
+        (signed.Value.Summary.SignedDifference, signed.Value.Summary.SignedNote).ShouldBe((-1000m, "Opening balance not booked yet"));
+        (await books.SignStatement.Handle(new SignStatementCommand("HQ", 9999, 0, null), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task TheReconciliationReportListsWhatIsOnlyOnOneSideAndExportsToExcel()
+    {
+        await SeedBookAsync("report");
+        var id = (await ImportAsync("report", "Date,Description,Amount\n2027-03-17,Bank fee,-5\n", opening: 0m, closing: -5m)).Value.StatementId!.Value;
+        await using var context = database.For("report");
+        var books = new Books(context, "mona");
+
+        var report = await books.StatementReport.Handle(new StatementReportQuery("HQ", id), Ct);
+
+        report.IsSuccess.ShouldBeTrue(Why(report));
+        report.Value.Unmatched.Select(l => l.Amount).ShouldBe([-5m]);
+        report.Value.Outstanding.Select(l => l.Amount).ShouldBe([50m]);
+        report.Value.Check!.Difference.ShouldBe(0m);
+        ReportExports.Reconciliation(report.Value, arabic: true).Content.Length.ShouldBeGreaterThan(500);
+        (await books.StatementReport.Handle(new StatementReportQuery("HQ", 9999), Ct)).Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]

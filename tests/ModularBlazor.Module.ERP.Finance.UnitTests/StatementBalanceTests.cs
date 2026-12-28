@@ -1,3 +1,4 @@
+using ModularBlazor.Module.ERP.Finance.UseCases;
 using soft.square.net.WebApi.SharedKernel;
 using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
@@ -87,5 +88,34 @@ public sealed class StatementBalanceTests
         Should.Throw<DomainException>(() => BankRule.Create("HQ", "CIB", "  ", RuleDirection.Any, "5101", null));
         Should.Throw<DomainException>(() => BankRule.Create("HQ", "CIB", "fee", (RuleDirection)9, "5101", null));
         BankRule.Create("HQ", "CIB", " fee ", RuleDirection.Out, "5101", "  ").Contains.ShouldBe("fee");
+    }
+
+    [Fact]
+    public void SigningLocksTheStatementAndReopeningNeedsAReasonAndKeepsTheHistory()
+    {
+        var statement = Make(0m, 45m);
+
+        statement.Sign("mona", DateTimeOffset.UnixEpoch, 0m, "  ok  ");
+
+        (statement.IsSigned, statement.SignedBy, statement.SignedNote).ShouldBe((true, "mona", "ok"));
+        Should.Throw<DomainException>(() => statement.Match(1, 5, null, DateTimeOffset.UnixEpoch)).Message.ShouldContain("signed");
+        Should.Throw<DomainException>(() => statement.Unmatch(1));
+        Should.Throw<DomainException>(() => statement.SetBalances(0m, 45m));
+        Should.Throw<DomainException>(() => statement.Sign("sara", DateTimeOffset.UnixEpoch, 0m, null));
+        Should.Throw<DomainException>(() => statement.Reopen("sara", DateTimeOffset.UnixEpoch, " "));
+
+        statement.Reopen("sara", DateTimeOffset.UnixEpoch.AddDays(1), "Corrected file");
+
+        (statement.IsSigned, statement.SignedBy, statement.ReopenedBy, statement.ReopenedReason).ShouldBe((false, null, "sara", "Corrected file"));
+        statement.Match(1, 5, null, DateTimeOffset.UnixEpoch);   // open again
+        Should.Throw<DomainException>(() => statement.Reopen("sara", DateTimeOffset.UnixEpoch, "again")).Message.ShouldContain("not signed");
+    }
+
+    [Fact]
+    public void SigningHasItsOwnPermissionAndTheEventIsNamed()
+    {
+        FinancePermissions.ReconciliationSign.ShouldBe("erp-finance.reconciliation.sign");
+        FinancePermissions.All.Select(p => p.Name).ShouldContain(FinancePermissions.ReconciliationSign);
+        FinanceEvents.BankReconciled.ShouldBe("erp-finance.bank-reconciled.v1");
     }
 }

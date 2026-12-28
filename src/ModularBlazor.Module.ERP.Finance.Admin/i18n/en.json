@@ -345,5 +345,12 @@
   "Match all suggested": "Match all suggested",
   "Apply bank rules": "Apply bank rules",
   "{0} lines matched.": "{0} lines matched.",
-  "{0} draft entries made. Post them in the journal and the lines match by themselves.": "{0} draft entries made. Post them in the journal and the lines match by themselves."
+  "{0} draft entries made. Post them in the journal and the lines match by themselves.": "{0} draft entries made. Post them in the journal and the lines match by themselves.",
+  "Signed off by {0} on {1}.": "Signed off by {0} on {1}.",
+  "Reason for reopening": "Reason for reopening",
+  "Reopened by {0}: {1}": "Reopened by {0}: {1}",
+  "Note (needed when the books and the bank differ)": "Note (needed when the books and the bank differ)",
+  "Sign off": "Sign off",
+  "Enter the closing balance first.": "Enter the closing balance first.",
+  "The statement is signed off.": "The statement is signed off."
 }

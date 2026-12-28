@@ -394,6 +394,12 @@ public sealed class BankStatementConfiguration : IEntityTypeConfiguration<BankSt
         statement.Property(s => s.FileName).HasMaxLength(BankStatement.FileNameMaxLength);
         statement.Property(s => s.FileHash).HasMaxLength(64);
         statement.Property(s => s.ImportedBy).HasMaxLength(200);
+        statement.Property(s => s.SignedBy).HasMaxLength(200);
+        statement.Property(s => s.ReopenedBy).HasMaxLength(200);
+        statement.Property(s => s.SignedNote).HasMaxLength(BankStatement.NoteMaxLength);
+        statement.Property(s => s.ReopenedReason).HasMaxLength(BankStatement.NoteMaxLength);
+        statement.Property(s => s.SignedDifference).HasPrecision(18, 2);
+        statement.Ignore(s => s.IsSigned);
         statement.Property(s => s.OpeningBalance).HasPrecision(18, 2);
         statement.Property(s => s.ClosingBalance).HasPrecision(18, 2);
         statement.Property(s => s.Version).IsConcurrencyToken();

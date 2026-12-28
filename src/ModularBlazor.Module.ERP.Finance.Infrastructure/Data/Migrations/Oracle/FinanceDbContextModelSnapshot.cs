@@ -767,6 +767,32 @@ namespace ModularBlazor.Module.ERP.Finance.Infrastructure.Data.Migrations.Oracle
                         .HasPrecision(18, 2)
                         .HasColumnType("DECIMAL(18,2)");
 
+                    b.Property<DateTimeOffset?>("ReopenedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("ReopenedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("ReopenedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<DateTimeOffset?>("SignedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("SignedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<decimal?>("SignedDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)");
+
+                    b.Property<string>("SignedNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(64)

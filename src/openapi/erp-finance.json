@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance",
     "description": "ERP finance: each company's chart of accounts, fiscal years, periods, document numbers, journal entries and posting for other modules.",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "servers": [
     {
@@ -4011,6 +4011,194 @@
         }
       }
     },
+    "/api/erp-finance/reconciliation/{company}/statements/{id}/sign": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_SignStatement",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/reconciliation/{company}/statements/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ReopenStatement",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/reconciliation/{company}/statements/{id}/report": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_GetReconciliationReport",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementReportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-finance/reconciliation/{company}/statements/{id}/report/export": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "Finance_ExportReconciliationReport",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-finance/reconciliation/{company}/bank-rules": {
       "get": {
         "tags": [
@@ -6770,6 +6958,22 @@
           }
         }
       },
+      "ReopenRequest": {
+        "required": [
+          "version",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "ReplayCount": {
         "required": [
           "event",
@@ -6808,6 +7012,34 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ReportStatementLine": {
+        "required": [
+          "date",
+          "description",
+          "reference",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "description": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -7697,6 +7929,25 @@
           }
         }
       },
+      "SignRequest": {
+        "required": [
+          "version",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "StarterRequest": {
         "required": [
           "chart"
@@ -7924,6 +8175,116 @@
           }
         }
       },
+      "StatementReportDto": {
+        "required": [
+          "company",
+          "bankAccount",
+          "fileName",
+          "from",
+          "to",
+          "openingBalance",
+          "closingBalance",
+          "lines",
+          "matched",
+          "check",
+          "signedBy",
+          "signedAt",
+          "signedDifference",
+          "signedNote",
+          "unmatched",
+          "outstanding"
+        ],
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "bankAccount": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "openingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "closingBalance": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matched": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BalanceCheckDto"
+              }
+            ]
+          },
+          "signedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "signedDifference": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "signedNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmatched": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportStatementLine"
+            }
+          },
+          "outstanding": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookLine"
+            }
+          }
+        }
+      },
       "StatementRow": {
         "required": [
           "date",
@@ -8068,6 +8429,51 @@
               "number"
             ],
             "format": "double"
+          },
+          "signedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "signedDifference": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "signedNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reopenedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reopenedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reopenedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

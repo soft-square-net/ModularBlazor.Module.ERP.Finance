@@ -328,6 +328,16 @@ with what was received) and counts what posted bills claimed.
   on the other, dated as the line). It is posted in the journal as usual, and the line matches by itself the next time the
   statement is opened. The account must be an active posting account, not a control account and not the bank itself.
 - The screen shows what is not matched on each side, so the difference to explain is in front of you.
+- **Sign-off, reopening and the report (phase 19, B3):** a statement with a closing balance can be **signed off** (permission
+  `erp-finance.reconciliation.sign`, held apart from `reconciliation.write` so the person who matches need not be the one who signs).
+  Signing needs: the closing balance, no draft entry still waiting to be posted, and either a zero difference or a **note** saying
+  why the difference stands (without it the sign-off is refused). A signed statement is **locked**: no match, undo, entry,
+  rules, balance change or delete until someone with the same permission **reopens** it with a reason (the last reopening, who,
+  when and why, stays on the statement). Each sign-off and reopening publishes `erp-finance.bank-reconciled.v1`
+  (`BankReconciled`: company, bank, statement, dates, balances, difference, signed or reopened, by, at, reason, version).
+  The **reconciliation report** (`GET .../statements/{id}/report`, Excel at `.../report/export`, Arabic or English) lists the
+  balances, the check, the statement lines not in the books and the ledger lines not at the bank. It is live: a back-dated
+  entry posted after the sign-off shows in the report's check, while the sign-off keeps the difference it was signed with.
 - **Match all suggested and bank rules (phase 19, B2):** *Match all suggested* matches every open line to the ledger line the screen
   proposes (same amount within 5 days, each ledger line once) in one step; nothing else is touched. A **bank rule** belongs to a
   bank account: a text, a direction (money in, money out, either), an account and an optional entry text

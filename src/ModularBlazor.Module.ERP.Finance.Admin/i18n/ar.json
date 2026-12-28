@@ -345,5 +345,12 @@
   "Match all suggested": "مطابقة كل المقترح",
   "Apply bank rules": "تطبيق قواعد البنك",
   "{0} lines matched.": "تمت مطابقة {0} سطر.",
-  "{0} draft entries made. Post them in the journal and the lines match by themselves.": "أُنشئ {0} قيد مسودة. رحّلها من اليومية وتُطابَق السطور تلقائياً."
+  "{0} draft entries made. Post them in the journal and the lines match by themselves.": "أُنشئ {0} قيد مسودة. رحّلها من اليومية وتُطابَق السطور تلقائياً.",
+  "Signed off by {0} on {1}.": "اعتمدها {0} في {1}.",
+  "Reason for reopening": "سبب إعادة الفتح",
+  "Reopened by {0}: {1}": "أعاد فتحها {0}: {1}",
+  "Note (needed when the books and the bank differ)": "ملاحظة (مطلوبة عند اختلاف الدفاتر عن البنك)",
+  "Sign off": "اعتماد",
+  "Enter the closing balance first.": "أدخل رصيد الإقفال أولاً.",
+  "The statement is signed off.": "تم اعتماد الكشف."
 }

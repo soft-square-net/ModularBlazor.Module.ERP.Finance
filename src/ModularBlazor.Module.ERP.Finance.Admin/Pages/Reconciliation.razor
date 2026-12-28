@@ -152,14 +152,37 @@
       {
         <p class="mud-typography mud-typography-body2 fn-muted" id="fn-check-none">@L["This statement has no closing balance, so there is nothing to check against the books."]</p>
       }
+      <div class="fn-signoff">
+        @if (_detail.Summary.SignedAt is { } at)
+        {
+          <p id="fn-signed" class="mud-typography mud-typography-body2 fn-ok">@L["Signed off by {0} on {1}.", _detail.Summary.SignedBy ?? "", at.ToString("yyyy-MM-dd HH:mm")]
+            @if (_detail.Summary.SignedNote is { Length: > 0 } note) { <span dir="auto"> @note</span> }</p>
+          <label class="fn-field">@L["Reason for reopening"]<input id="fn-reopen-reason" class="mud-input-slot" dir="auto" @bind="_reopenReason" /></label>
+          <button type="button" id="fn-reopen" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || _reopenReason.Trim().Length == 0)" @onclick="ReopenAsync">@L["Reopen"]</button>
+        }
+        else
+        {
+          @if (_detail.Summary.ReopenedAt is not null)
+          {
+            <p class="mud-typography mud-typography-body2 fn-muted" id="fn-reopened" dir="auto">@L["Reopened by {0}: {1}", _detail.Summary.ReopenedBy ?? "", _detail.Summary.ReopenedReason ?? ""]</p>
+          }
+          <label class="fn-field">@L["Note (needed when the books and the bank differ)"]<input id="fn-sign-note" class="mud-input-slot" dir="auto" @bind="_signNote" /></label>
+          <button type="button" id="fn-sign" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(Busy || _detail.Summary.ClosingBalance is null)" @onclick="SignAsync">@L["Sign off"]</button>
+          @if (_detail.Summary.ClosingBalance is null)
+          {
+            <span class="mud-typography mud-typography-body2 fn-muted">@L["Enter the closing balance first."]</span>
+          }
+        }
+        <ExportButton About="@_detail.Summary" Export="ExportReportAsync" />
+      </div>
       <div class="fn-bulk">
-        <button type="button" id="fn-match-all" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(Busy || !_detail.Lines.Any(l => l.Status == "open" && l.SuggestedLineId is not null))" @onclick="MatchAllAsync">@L["Match all suggested"]</button>
-        <button type="button" id="fn-apply-rules" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || _rules.Count == 0 || !_detail.Lines.Any(l => l.Status == "open"))" @onclick="ApplyRulesAsync">@L["Apply bank rules"]</button>
+        <button type="button" id="fn-match-all" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" disabled="@(Busy || Locked || !_detail.Lines.Any(l => l.Status == "open" && l.SuggestedLineId is not null))" @onclick="MatchAllAsync">@L["Match all suggested"]</button>
+        <button type="button" id="fn-apply-rules" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || Locked || _rules.Count == 0 || !_detail.Lines.Any(l => l.Status == "open"))" @onclick="ApplyRulesAsync">@L["Apply bank rules"]</button>
       </div>
       <div class="fn-balances">
         <label class="fn-field">@L["Opening balance"]<input id="fn-set-opening" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_setOpening" /></label>
         <label class="fn-field">@L["Closing balance"]<input id="fn-set-closing" class="mud-input-slot" dir="ltr" type="number" step="0.01" @bind="_setClosing" /></label>
-        <button type="button" id="fn-balances-save" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@Busy" @onclick="SaveBalancesAsync">@L["Save balances"]</button>
+        <button type="button" id="fn-balances-save" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(Busy || Locked)" @onclick="SaveBalancesAsync">@L["Save balances"]</button>
       </div>
       <div class="fn-scroll">
         <table class="fn-table">
@@ -218,20 +241,20 @@
                         </label>
                       }
                       <p class="mud-typography mud-typography-body2 fn-muted fn-several-sum">@L["Chosen: {0} of {1}", ReportSelection.Amount(TickedSum(l.LineNumber)), ReportSelection.Amount(l.Amount)]</p>
-                      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small fn-match-several" disabled="@(Busy || TickedIds(l.LineNumber).Count < 2 || TickedSum(l.LineNumber) != l.Amount)" @onclick="() => MatchSeveralAsync(l)">@L["Match the chosen lines"]</button>
+                      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small fn-match-several" disabled="@(Busy || Locked || TickedIds(l.LineNumber).Count < 2 || TickedSum(l.LineNumber) != l.Amount)" @onclick="() => MatchSeveralAsync(l)">@L["Match the chosen lines"]</button>
                     </details>
                   }
                 </td>
                 <td>
                   @if (l.Status == "open")
                   {
-                    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small fn-match" disabled="@(Busy || PickOf(l) == "")" @onclick="() => MatchAsync(l)">@L["Match"]</button>
+                    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small fn-match" disabled="@(Busy || Locked || PickOf(l) == "")" @onclick="() => MatchAsync(l)">@L["Match"]</button>
                     <input class="mud-input-slot fn-account" placeholder="@L["Account"]" value="@AccountOf(l.LineNumber)" @onchange="e => Account(l.LineNumber, e)" />
-                    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small fn-entry" disabled="@(Busy || AccountOf(l.LineNumber).Length == 0)" @onclick="() => EntryAsync(l)">@L["Create entry"]</button>
+                    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small fn-entry" disabled="@(Busy || Locked || AccountOf(l.LineNumber).Length == 0)" @onclick="() => EntryAsync(l)">@L["Create entry"]</button>
                   }
                   else
                   {
-                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-unmatch" disabled="@Busy" @onclick="() => UnmatchAsync(l)">@L["Undo"]</button>
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small fn-unmatch" disabled="@(Busy || Locked)" @onclick="() => UnmatchAsync(l)">@L["Undo"]</button>
                   }
                 </td>
               </tr>
@@ -254,6 +277,7 @@
   private StatementDetailDto? _detail;
   private ImportStatementResult? _preview;
   private byte[] _content = [];
+  private string _signNote = "", _reopenReason = "";
   private List<BankRuleDto> _rules = [];
   private string _ruleText = "", _ruleAccount = "", _ruleNote = "";
   private RuleDirection _ruleDirection = RuleDirection.Out;
@@ -379,6 +403,23 @@
     var before = _detail!.Lines.Count(l => l.Status == "entry-drafted");
     _detail = await Api.ApplyBankRulesAsync(_company, _detail.Summary.Id, new VersionRequest { Version = _detail.Summary.Version });
     await MudTail.ToastAsync(L["{0} draft entries made. Post them in the journal and the lines match by themselves.", _detail.Lines.Count(l => l.Status == "entry-drafted") - before], "success");
+  }, then: LoadAsync);
+
+  private bool Locked => _detail?.Summary.SignedAt is not null;
+
+  private Task<ExportDto> ExportReportAsync(FinanceClient api, bool arabic) => api.ExportReconciliationReportAsync(_company, _detail!.Summary.Id, arabic);
+
+  private Task SignAsync() => RunAsync(async () =>
+  {
+    _detail = await Api.SignStatementAsync(_company, _detail!.Summary.Id, new SignRequest { Version = _detail.Summary.Version, Note = _signNote });
+    _signNote = "";
+    await MudTail.ToastAsync(L["The statement is signed off."], "success");
+  }, then: LoadAsync);
+
+  private Task ReopenAsync() => RunAsync(async () =>
+  {
+    _detail = await Api.ReopenStatementAsync(_company, _detail!.Summary.Id, new ReopenRequest { Version = _detail.Summary.Version, Reason = _reopenReason });
+    _reopenReason = "";
   }, then: LoadAsync);
 
   private void ShowBalances() => (_setOpening, _setClosing) = (_detail?.Summary.OpeningBalance, _detail?.Summary.ClosingBalance);

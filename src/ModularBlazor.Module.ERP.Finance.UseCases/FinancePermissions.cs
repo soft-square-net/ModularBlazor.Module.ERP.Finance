@@ -34,6 +34,7 @@ public static class FinancePermissions
 
     public const string ReconciliationRead = "erp-finance.reconciliation.read";
     public const string ReconciliationWrite = "erp-finance.reconciliation.write";
+    public const string ReconciliationSign = "erp-finance.reconciliation.sign";
 
     /// <summary>Send a company's posted documents, journal entries and bank accounts again as events, for a module that joined later or lost its copy.</summary>
     public const string Replay = "erp-finance.replay";
@@ -66,6 +67,7 @@ public static class FinancePermissions
         new(TreasuryPost, "Post receipts and payments") { BlockedWhileActing = true },
         new(ReconciliationRead, "View bank statements and their matches"),
         new(ReconciliationWrite, "Import bank statements, match their lines and draft entries from them"),
+        new(ReconciliationSign, "Sign off a bank reconciliation as done, and reopen a signed one") { BlockedWhileActing = true },
         new(Replay, "Send posted documents, entries and bank accounts again to the modules that read them") { BlockedWhileActing = true }
     ];
 }

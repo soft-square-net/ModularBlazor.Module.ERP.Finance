@@ -144,4 +144,40 @@ public sealed class ReconciliationPageTests : FinanceTestContext
         page.Find("#fn-match-all").HasAttribute("disabled").ShouldBeTrue();   // nothing suggested any more
         page.FindAll("[role=alert]").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void ASignedStatementIsLockedAndReopensWithAReason()
+    {
+        var withBalance = Detail.Replace("\"net\": 45, \"version\": 1", "\"net\": 45, \"version\": 1, \"openingBalance\": 0, \"closingBalance\": 45");
+        var signed = withBalance.Replace("\"closingBalance\": 45", "\"closingBalance\": 45, \"signedBy\": \"mona\", \"signedAt\": \"2027-03-21T09:30:00+00:00\", \"signedDifference\": 0");
+        Api.Answers["/api/erp-finance/bank-accounts/HQ"] = Banks;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements"] = $"[ {Summary} ]";
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7"] = withBalance;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7/sign"] = signed;
+        Api.Answers["/api/erp-finance/reconciliation/HQ/statements/7/reopen"] = withBalance;
+
+        var page = Render<Reconciliation>();
+        page.WaitForAssertion(() => page.Find("#fn-bank"));
+        page.Find("#fn-bank").Change("CIB");
+        page.WaitForAssertion(() => page.Find("tr[data-statement='7']"));
+        page.Find("tr[data-statement='7'] .fn-open").Click();
+        page.WaitForAssertion(() => page.Find("#fn-sign"));
+        page.Find("#fn-sign").HasAttribute("disabled").ShouldBeFalse();
+
+        page.Find("#fn-sign-note").Change("Fee booked next month");
+        page.Find("#fn-sign").Click();
+
+        page.WaitForAssertion(() => page.Find("#fn-signed").TextContent.ShouldContain("mona"));
+        Api.Bodies["POST /api/erp-finance/reconciliation/HQ/statements/7/sign"].ShouldContain("Fee booked next month");
+        page.Find("tr[data-line='1'] .fn-match").HasAttribute("disabled").ShouldBeTrue();   // locked
+        page.Find("#fn-match-all").HasAttribute("disabled").ShouldBeTrue();
+        page.Find("#fn-reopen").HasAttribute("disabled").ShouldBeTrue();   // a reason first
+
+        page.Find("#fn-reopen-reason").Change("Bank sent a corrected file");
+        page.Find("#fn-reopen").Click();
+
+        page.WaitForAssertion(() => page.Find("#fn-sign"));
+        Api.Bodies["POST /api/erp-finance/reconciliation/HQ/statements/7/reopen"].ShouldContain("Bank sent a corrected file");
+        page.FindAll("[role=alert]").Where(a => a.Id != "fn-check-off").ShouldBeEmpty();
+    }
 }

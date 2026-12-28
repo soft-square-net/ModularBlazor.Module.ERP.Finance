@@ -10,6 +10,9 @@ public static class FinanceEvents
     /// <summary>A bank account or cash box was made or changed: which ledger account holds its balance (bank accounts cannot be deleted).</summary>
     public const string BankAccountChanged = "erp-finance.bank-account-changed.v1";
 
+    /// <summary>A bank statement was signed off as reconciled, or a signed one was reopened.</summary>
+    public const string BankReconciled = "erp-finance.bank-reconciled.v1";
+
     /// <summary>A period was made or its status changed.</summary>
     public const string PeriodChanged = "erp-finance.period-changed.v1";
 
@@ -68,6 +71,14 @@ public sealed record AccountChanged(
 /// <param name="LedgerAccount">The ledger account that holds the balance.</param>
 public sealed record BankAccountChanged(
     string CompanyCode, string Code, string NameEn, string NameAr, string LedgerAccount, bool IsActive, int Version);
+
+/// <summary>
+/// A bank statement's reconciliation was signed off (<paramref name="Signed"/> true) or reopened (false). <paramref name="Difference"/> is what the books and the bank
+/// differed by at sign-off (zero when they agreed; the signer's <paramref name="Reason"/> says why when not), and for a reopening the reason it was reopened.
+/// </summary>
+public sealed record BankReconciled(
+    string CompanyCode, string BankAccountCode, int StatementId, DateOnly FromDate, DateOnly ToDate, decimal? OpeningBalance, decimal ClosingBalance,
+    decimal Difference, bool Signed, string? By, DateTimeOffset At, string? Reason, int Version);
 
 public sealed record PeriodChanged(string CompanyCode, string Year, int Number, DateOnly StartDate, DateOnly EndDate, string Status);
 

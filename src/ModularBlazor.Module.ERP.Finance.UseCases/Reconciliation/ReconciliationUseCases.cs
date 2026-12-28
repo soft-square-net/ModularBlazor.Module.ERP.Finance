@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Contracts.Messaging;
 using System.Security.Cryptography;
 using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
@@ -27,10 +28,12 @@ public interface IBookLines
 
 public sealed record StatementSummaryDto(
     int Id, string BankAccountCode, string FileName, DateOnly From, DateOnly To, DateTimeOffset ImportedAt, int Lines, int Matched, decimal Net, int Version,
-    decimal? OpeningBalance = null, decimal? ClosingBalance = null)
+    decimal? OpeningBalance = null, decimal? ClosingBalance = null,
+    string? SignedBy = null, DateTimeOffset? SignedAt = null, decimal? SignedDifference = null, string? SignedNote = null, string? ReopenedBy = null, DateTimeOffset? ReopenedAt = null, string? ReopenedReason = null)
 {
     public static StatementSummaryDto Of(BankStatement s) => new(s.Id, s.BankAccountCode, s.FileName, s.FromDate, s.ToDate, s.ImportedAt,
-        s.Lines.Count, s.Lines.Count(l => l.MatchedLineId is not null), s.Lines.Sum(l => l.Amount), s.Version, s.OpeningBalance, s.ClosingBalance);
+        s.Lines.Count, s.Lines.Count(l => l.MatchedLineId is not null), s.Lines.Sum(l => l.Amount), s.Version, s.OpeningBalance, s.ClosingBalance,
+        s.SignedBy, s.SignedAt, s.SignedDifference, s.SignedNote, s.ReopenedBy, s.ReopenedAt, s.ReopenedReason);
 }
 
 /// <param name="Status">open, matched or entry-drafted.</param>
@@ -71,7 +74,7 @@ public sealed class StatementViews(IBookLines book, IReadRepository<BankAccount>
 
         // A line whose draft entry is posted now is matched to the entry's line on the bank account.
         var settled = false;
-        foreach (var line in statement.Lines.Where(l => l.MatchedLineId is null && l.PendingEntryId is not null))
+        foreach (var line in statement.Lines.Where(l => !statement.IsSigned && l.MatchedLineId is null && l.PendingEntryId is not null))
             if (await book.OfPostedEntryAsync(statement.CompanyCode, line.PendingEntryId!.Value, bank.AccountCode, ct) is { } posted
                 && !(await Taken(statement.CompanyCode, posted.LineId, ct)))
             {
@@ -337,6 +340,7 @@ public sealed class DeleteStatementHandler(IRepository<BankStatement> statements
         if (await statements.FirstOrDefaultAsync(new StatementSpec(command.Company.ToUpperInvariant(), command.Id), ct) is not { } statement)
             return Result.NotFound("There is no such statement.");
         if (statement.Version != command.Version) return Result.Conflict(Stale.Message("The statement"));
+        if (statement.IsSigned) return Result.Conflict("The statement is signed off: reopen it first.");
         if (statement.HasMatches) return Result.Conflict("The statement has matched lines: undo them first.");
 
         await statements.DeleteAsync(statement, ct);
@@ -458,5 +462,98 @@ public sealed class ApplyRulesHandler(
         }
         await statements.UpdateAsync(statement, ct);
         return await views.BuildAsync(statement, ct);
+    }
+}
+
+public sealed record SignStatementCommand(string Company, int Id, int Version, string? Note) : ICommand<Result<StatementDetailDto>>;
+
+/// <summary>
+/// Signs a statement off as reconciled, which locks it. It needs a closing balance, no draft entry still waiting to be posted, and
+/// either no difference between the books and the bank or a note saying why the difference stands.
+/// </summary>
+public sealed class SignStatementHandler(IRepository<BankStatement> statements, StatementViews views, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
+    : ICommandHandler<SignStatementCommand, Result<StatementDetailDto>>
+{
+    public async ValueTask<Result<StatementDetailDto>> Handle(SignStatementCommand command, CancellationToken ct)
+    {
+        if (await statements.FirstOrDefaultAsync(new StatementSpec(command.Company.ToUpperInvariant(), command.Id), ct) is not { } statement)
+            return Result<StatementDetailDto>.NotFound("There is no such statement.");
+        if (statement.Version != command.Version) return Result<StatementDetailDto>.Conflict(Stale.Message("The statement"));
+        if (statement.IsSigned) return Result<StatementDetailDto>.Conflict("The statement is signed off already.");
+        if (statement.ClosingBalance is not { } closing)
+            return Result<StatementDetailDto>.Invalid(new ValidationError("closingBalance", "Enter the statement's closing balance before signing."));
+
+        var shown = await views.BuildAsync(statement, ct);   // settles drafts posted since, and the check
+        if (!shown.IsSuccess) return shown;
+        if (shown.Value.Lines.Any(l => l.Status == "entry-drafted"))
+            return Result<StatementDetailDto>.Conflict("A draft entry made from a line is not posted yet: post it or undo the line first.");
+        var difference = shown.Value.Check?.Difference ?? 0m;
+        if (difference != 0m && string.IsNullOrWhiteSpace(command.Note))
+            return Result<StatementDetailDto>.Invalid(new ValidationError("note", $"The books and the bank differ by {difference:0.00}: say why it stands, or fix it first."));
+
+        var now = clock.GetUtcNow();
+        statement.Sign(access.UserId, now, difference, command.Note);
+        StatementEvents.Publish(events, statement, difference, true, now, statement.SignedNote);
+        await statements.UpdateAsync(statement, ct);
+        return await views.BuildAsync(statement, ct);
+    }
+}
+
+public sealed record ReopenStatementCommand(string Company, int Id, int Version, string? Reason) : ICommand<Result<StatementDetailDto>>;
+
+public sealed class ReopenStatementHandler(IRepository<BankStatement> statements, StatementViews views, IAccessScopes access, IIntegrationEvents events, TimeProvider clock)
+    : ICommandHandler<ReopenStatementCommand, Result<StatementDetailDto>>
+{
+    public async ValueTask<Result<StatementDetailDto>> Handle(ReopenStatementCommand command, CancellationToken ct)
+    {
+        if (await statements.FirstOrDefaultAsync(new StatementSpec(command.Company.ToUpperInvariant(), command.Id), ct) is not { } statement)
+            return Result<StatementDetailDto>.NotFound("There is no such statement.");
+        if (statement.Version != command.Version) return Result<StatementDetailDto>.Conflict(Stale.Message("The statement"));
+        if (!statement.IsSigned) return Result<StatementDetailDto>.Conflict("The statement is not signed off.");
+        if (string.IsNullOrWhiteSpace(command.Reason)) return Result<StatementDetailDto>.Invalid(new ValidationError("reason", "Say why the statement is reopened."));
+
+        var now = clock.GetUtcNow();
+        statement.Reopen(access.UserId, now, command.Reason);
+        StatementEvents.Publish(events, statement, statement.SignedDifference ?? 0m, false, now, statement.ReopenedReason);
+        await statements.UpdateAsync(statement, ct);
+        return await views.BuildAsync(statement, ct);
+    }
+}
+
+internal static class StatementEvents
+{
+    /// <summary>Before the save: the repository saves, and the outbox row is written by that save. The version is the statement's after the change, so a reader keeps the latest.</summary>
+    public static void Publish(IIntegrationEvents events, BankStatement s, decimal difference, bool signed, DateTimeOffset at, string? reason) => events.Publish(
+        FinanceEvents.BankReconciled,
+        new BankReconciled(s.CompanyCode, s.BankAccountCode, s.Id, s.FromDate, s.ToDate, s.OpeningBalance, s.ClosingBalance ?? 0m, difference, signed,
+            signed ? s.SignedBy : s.ReopenedBy, at, reason, s.Version),
+        $"bank-reconciled:{s.CompanyCode}:{s.BankAccountCode}:{s.Id}");
+}
+
+/// <param name="Unmatched">Statement lines not matched to the ledger: at the bank, not in the books.</param>
+/// <param name="Outstanding">Ledger lines of the bank account up to the statement's last day that no statement line holds: in the books, not at the bank.</param>
+public sealed record StatementReportDto(
+    string Company, string BankAccount, string FileName, DateOnly From, DateOnly To, decimal? OpeningBalance, decimal? ClosingBalance, int Lines, int Matched,
+    BalanceCheckDto? Check, string? SignedBy, DateTimeOffset? SignedAt, decimal? SignedDifference, string? SignedNote,
+    IReadOnlyList<ReportStatementLine> Unmatched, IReadOnlyList<BookLine> Outstanding);
+
+public sealed record ReportStatementLine(DateOnly Date, string Description, string? Reference, decimal Amount);
+
+public sealed record StatementReportQuery(string Company, int Id) : IQuery<Result<StatementReportDto>>;
+
+/// <summary>The reconciliation statement: what the books and the bank hold, and the lines on each side that explain the difference.</summary>
+public sealed class StatementReportHandler(IReadRepository<BankStatement> statements, IReadRepository<BankAccount> banks, IBookLines book, StatementViews views)
+    : IQueryHandler<StatementReportQuery, Result<StatementReportDto>>
+{
+    public async ValueTask<Result<StatementReportDto>> Handle(StatementReportQuery query, CancellationToken ct)
+    {
+        var company = query.Company.ToUpperInvariant();
+        if (await statements.FirstOrDefaultAsync(new StatementSpec(company, query.Id), ct) is not { } s) return Result<StatementReportDto>.NotFound("There is no such statement.");
+        if (await banks.FirstOrDefaultAsync(new BankAccountSpec(company, s.BankAccountCode), ct) is not { } bank) return Result<StatementReportDto>.NotFound($"There is no bank account {s.BankAccountCode}.");
+
+        var outstanding = (await book.UnmatchedAsync(company, bank.AccountCode, DateOnly.MinValue, s.ToDate, ct)).OrderBy(b => b.Date).ThenBy(b => b.LineId).ToList();
+        var unmatched = s.Lines.Where(l => l.MatchedLineId is null).OrderBy(l => l.LineNumber).Select(l => new ReportStatementLine(l.Date, l.Description, l.Reference, l.Amount)).ToList();
+        return new StatementReportDto(company, s.BankAccountCode, s.FileName, s.FromDate, s.ToDate, s.OpeningBalance, s.ClosingBalance, s.Lines.Count,
+            s.Lines.Count(l => l.MatchedLineId is not null), await views.CheckAsync(s, bank, ct), s.SignedBy, s.SignedAt, s.SignedDifference, s.SignedNote, unmatched, outstanding);
     }
 }
