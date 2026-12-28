@@ -32,7 +32,7 @@ public sealed class ReplayKindsTests
     {
         string[] published =
         [
-            FinanceEvents.AccountChanged, FinanceEvents.BankAccountChanged, FinanceEvents.SalesPosted, FinanceEvents.PurchasePosted, FinanceEvents.TreasuryPosted, FinanceEvents.JournalPosted, FinanceEvents.TaxPosted
+            FinanceEvents.AccountChanged, FinanceEvents.BankAccountChanged, FinanceEvents.SalesPosted, FinanceEvents.PurchasePosted, FinanceEvents.TreasuryPosted, FinanceEvents.JournalPosted, FinanceEvents.TaxPosted, FinanceEvents.BankReconciled
         ];
         ReplayKinds.All.Select(k => $"erp-finance.{k}.v1").ShouldBe(published, ignoreOrder: true);
     }

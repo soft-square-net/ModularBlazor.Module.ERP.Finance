@@ -228,6 +228,13 @@ public sealed class StatementByHashSpec : SingleResultSpecification<BankStatemen
         Query.Where(s => s.CompanyCode == companyCode && s.BankAccountCode == bankAccountCode && s.FileHash == hash);
 }
 
+/// <summary>The statements that were signed off or reopened at some time, without their lines: what a replay of <c>bank-reconciled</c> sends.</summary>
+public sealed class SignedStatementsSpec : Specification<BankStatement>
+{
+    public SignedStatementsSpec(string companyCode) =>
+        Query.Where(s => s.CompanyCode == companyCode && (s.SignedAt != null || s.ReopenedAt != null)).OrderBy(s => s.Id);
+}
+
 /// <summary>The statements of a company that hold a match to any of these ledger lines.</summary>
 public sealed class StatementsMatchingSpec : Specification<BankStatement>
 {

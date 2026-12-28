@@ -4,6 +4,8 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
+using ModularBlazor.Module.ERP.Finance.UseCases.Reconciliation;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.UseCases.Accounts;
@@ -22,14 +24,15 @@ public static class ReplayKinds
     public const string Treasury = "treasury-posted";
     public const string Journal = "journal-posted";
     public const string Tax = "tax-posted";
+    public const string Reconciliations = "bank-reconciled";
 
-    public static IReadOnlyList<string> All { get; } = [Accounts, BankAccounts, Sales, Purchases, Treasury, Journal, Tax];
+    public static IReadOnlyList<string> All { get; } = [Accounts, BankAccounts, Sales, Purchases, Treasury, Journal, Tax, Reconciliations];
 
     /// <summary>
     /// What a replay sends when the admin names nothing: all but <see cref="Sales"/>. A module that queues a new invoice for the tax authority (EInvoicing) reads
     /// <c>sales-posted</c>, so sending invoices again is a choice made by name (each event carries <c>replayed: true</c>, for a module that must not act on it).
     /// </summary>
-    public static IReadOnlyList<string> Default { get; } = [Accounts, BankAccounts, Purchases, Treasury, Journal, Tax];
+    public static IReadOnlyList<string> Default { get; } = [Accounts, BankAccounts, Purchases, Treasury, Journal, Tax, Reconciliations];
 
     public static string? Normalize(string? name)
     {
@@ -56,7 +59,7 @@ public sealed record ReplayCommand(string Company, IReadOnlyList<string>? Events
 public sealed class ReplayHandler(
     CompanyDirectory companies,
     IReadRepository<Account> chart, IReadRepository<BankAccount> banks, IReadRepository<SalesDocument> sales, IReadRepository<PurchaseDocument> purchases,
-    IReadRepository<TreasuryDocument> treasury, IReadRepository<JournalEntry> entries,
+    IReadRepository<TreasuryDocument> treasury, IReadRepository<JournalEntry> entries, IReadRepository<BankStatement> statements,
     IRepository<BankAccount> saver, IIntegrationEvents events)
     : ICommandHandler<ReplayCommand, Result<ReplayResultDto>>
 {
@@ -89,6 +92,7 @@ public sealed class ReplayHandler(
                 ReplayKinds.Treasury => await PagesAsync(treasury, (id, take) => new PostedTreasuryAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Treasury(events, d), ct),
                 ReplayKinds.Tax => await PagesAsync(purchases, (id, take) => new PostedPurchasesAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Tax(events, d, replayed: true), ct)
                     + await PagesAsync(treasury, (id, take) => new PostedTreasuryAfterSpec(company, id, take), d => d.Id, d => PostedEvents.Tax(events, d, replayed: true), ct),
+                ReplayKinds.Reconciliations => await ReconciliationsAsync(company, ct),
                 _ => await PagesAsync(entries, (id, take) => new PostedEntriesAfterSpec(company, id, take), e => e.Id, e => PostedEvents.Journal(events, e), ct)
             };
             sent.Add(new ReplayCount(kind, count));
@@ -100,6 +104,19 @@ public sealed class ReplayHandler(
     {
         var all = await chart.ListAsync(new ChartSpec(company), ct);
         foreach (var account in all) AccountEvents.Publish(events, account);
+        if (all.Count > 0) await saver.SaveChangesAsync(ct); // the save writes the outbox rows
+        return all.Count;
+    }
+
+    /// <summary>The latest state of every statement that was ever signed off or reopened: signed, or reopened and not signed again. A reader keeps the newest version.</summary>
+    private async Task<int> ReconciliationsAsync(string company, CancellationToken ct)
+    {
+        var all = await statements.ListAsync(new SignedStatementsSpec(company), ct);
+        foreach (var s in all)
+        {
+            if (s.IsSigned) StatementEvents.Publish(events, s, s.SignedDifference ?? 0m, true, s.SignedAt!.Value, s.SignedNote);
+            else StatementEvents.Publish(events, s, 0m, false, s.ReopenedAt!.Value, s.ReopenedReason);
+        }
         if (all.Count > 0) await saver.SaveChangesAsync(ct); // the save writes the outbox rows
         return all.Count;
     }

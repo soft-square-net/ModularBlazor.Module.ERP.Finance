@@ -328,6 +328,7 @@ with what was received) and counts what posted bills claimed.
   on the other, dated as the line). It is posted in the journal as usual, and the line matches by itself the next time the
   statement is opened. The account must be an active posting account, not a control account and not the bank itself.
 - The screen shows what is not matched on each side, so the difference to explain is in front of you.
+- **Replay of the sign-off event (phase 19, B4):** `POST /erp-finance/replay/{company}?events=bank-reconciled` (also in the default set) sends each statement that was ever signed off or reopened again, in its latest state (signed, or reopened and not signed again), for a module that joined later (Reporting's Bank tile). Statements never signed or reopened are not sent.
 - **Sign-off, reopening and the report (phase 19, B3):** a statement with a closing balance can be **signed off** (permission
   `erp-finance.reconciliation.sign`, held apart from `reconciliation.write` so the person who matches need not be the one who signs).
   Signing needs: the closing balance, no draft entry still waiting to be posted, and either a zero difference or a **note** saying

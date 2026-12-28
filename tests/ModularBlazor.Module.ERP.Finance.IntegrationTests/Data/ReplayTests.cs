@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Finance.Core.AccountAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.JournalAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.PurchaseAggregate;
+using ModularBlazor.Module.ERP.Finance.Core.ReconciliationAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.SalesAggregate;
 using ModularBlazor.Module.ERP.Finance.Core.TreasuryAggregate;
 using ModularBlazor.Module.ERP.Finance.Infrastructure.Data;
@@ -38,7 +39,7 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
     private static ReplayHandler HandlerFor(FinanceDbContext context) =>
         new(new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()),
             new EfRepository<Account>(context), new EfRepository<BankAccount>(context), new EfRepository<SalesDocument>(context), new EfRepository<PurchaseDocument>(context),
-            new EfRepository<TreasuryDocument>(context), new EfRepository<JournalEntry>(context), new EfRepository<BankAccount>(context), RealEvents(context));
+            new EfRepository<TreasuryDocument>(context), new EfRepository<JournalEntry>(context), new EfRepository<BankStatement>(context), new EfRepository<BankAccount>(context), RealEvents(context));
 
     private static SalesDocument Invoice(string company, string number, bool post)
     {
@@ -117,7 +118,7 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
 
         result.Company.ShouldBe("HQ");
         result.Sent.Select(s => (s.Event, s.Sent)).ShouldBe(
-            [(ReplayKinds.Accounts, 2), (ReplayKinds.BankAccounts, 1), (ReplayKinds.Purchases, 1), (ReplayKinds.Treasury, 1), (ReplayKinds.Journal, 1), (ReplayKinds.Tax, 2)]);
+            [(ReplayKinds.Accounts, 2), (ReplayKinds.BankAccounts, 1), (ReplayKinds.Purchases, 1), (ReplayKinds.Treasury, 1), (ReplayKinds.Journal, 1), (ReplayKinds.Tax, 2), (ReplayKinds.Reconciliations, 0)]);
         result.NotSent.ShouldBe([ReplayKinds.Sales]);
 
         var written = await WrittenAsync(context, "replay-default", Ct);
@@ -143,6 +144,26 @@ public sealed class ReplayTests(PostgreSqlDatabase database) : IClassFixture<Pos
         var taxReceipt = tax[1];
         (taxReceipt.Kind, taxReceipt.Number, taxReceipt.Lines.Count).ShouldBe(("receipt", "RCV-2027-000001", 0));
         taxReceipt.Withholding.ShouldBe(new TaxPostedWithholding("WHT5", 5m, 100m, 5m));
+    }
+
+    [Fact]
+    public async Task SignedAndReopenedStatementsAreSentAgainAsTheirLatestState()
+    {
+        await using var context = database.For("replay-recon");
+        await SeedAsync(context);
+        BankStatement Make(string hash, string company = "HQ") => BankStatement.Create(company, "CIB", hash + ".csv", hash, [new StatementLineInput(Day, "x", null, 5m)], "mona", DateTimeOffset.UnixEpoch, 0m, 5m);
+        var signed = Make("a"); signed.Sign("mona", DateTimeOffset.UnixEpoch.AddDays(1), 0m, null);
+        var reopened = Make("b"); reopened.Sign("mona", DateTimeOffset.UnixEpoch, 2m, "late fee"); reopened.Reopen("sara", DateTimeOffset.UnixEpoch.AddDays(2), "wrong file");
+        context.AddRange(signed, reopened, Make("c"), Make("d", "BR"));   // an untouched one and another company's are not sent
+        context.Add(BankAccount.Create("BR", "CIB", "CIB", null, BankAccountKind.Bank, "1103", null));
+        await context.SaveChangesAsync(Ct);
+
+        var result = (await HandlerFor(context).Handle(new ReplayCommand("HQ", ["bank-reconciled"]), Ct)).Value;
+
+        result.Sent.ShouldBe([new ReplayCount(ReplayKinds.Reconciliations, 2)]);
+        var sent = (await WrittenAsync(context, "replay-recon", Ct)).Select(Data<BankReconciled>).OrderBy(e => e.StatementId).ToList();
+        sent.Select(e => (e.Signed, e.By, e.Reason)).ShouldBe([(true, "mona", null), (false, "sara", "wrong file")]);
+        sent.All(e => e.CompanyCode == "HQ" && e.ClosingBalance == 5m).ShouldBeTrue();
     }
 
     [Fact]
